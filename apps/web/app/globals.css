@@ -121,3 +121,48 @@
     @apply bg-background text-foreground;
   }
 }
+
+/* Landing page palette: "milk in tea" */
+@theme {
+  --color-decoction: #2b1b12;
+  --color-kulhad: #3d2a1e;
+  --color-kulhad-line: #56402f;
+  --color-milk: #f1e6d6;
+  --color-milk-deep: #e3d3bd;
+  --color-milk-ink: #6e5646;
+  --color-steam: #c2ae99;
+  --color-cardamom: #a9c47f;
+  --color-cardamom-deep: #8fae62;
+  --color-saffron: #f2aa3d;
+}
+
+@theme inline {
+  --font-display: var(--font-bricolage), var(--font-geist-sans), ui-sans-serif, system-ui;
+  --font-body: var(--font-geist-sans), ui-sans-serif, system-ui;
+}
+
+@keyframes pour-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+    background-color: color-mix(in srgb, var(--color-cardamom) 35%, transparent);
+  }
+  60% {
+    opacity: 1;
+    transform: translateY(0);
+    background-color: color-mix(in srgb, var(--color-cardamom) 22%, transparent);
+  }
+  to {
+    background-color: transparent;
+  }
+}
+
+.animate-pour-in {
+  animation: pour-in 1.4s ease-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-pour-in {
+    animation: none;
+  }
+}
