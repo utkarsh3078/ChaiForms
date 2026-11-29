@@ -360,6 +360,7 @@ export default function PublicFormPage() {
                             type="text"
                             value={typeof value === "boolean" ? "" : (value ?? "")}
                             onChange={(e) => handleChange(key, e.target.value)}
+                            required={Boolean(field.isRequired)}
                             className="h-9 rounded-lg border-border/60 bg-background/80"
                           />
                         ) : field.type === "YES_NO" ? (
@@ -377,6 +378,7 @@ export default function PublicFormPage() {
                             type="password"
                             value={typeof value === "boolean" ? "" : (value ?? "")}
                             onChange={(e) => handleChange(key, e.target.value)}
+                            required={Boolean(field.isRequired)}
                             className="h-11 rounded-xl border-border/70 bg-background/80"
                           />
                         ) : field.type === "DATE" ? (
@@ -384,6 +386,7 @@ export default function PublicFormPage() {
                             type="date"
                             value={typeof value === "boolean" ? "" : (value ?? "")}
                             onChange={(e) => handleChange(key, e.target.value)}
+                            required={Boolean(field.isRequired)}
                             className="h-11 rounded-xl border-border/70 bg-background/80"
                           />
                         ) : field.type === "EMAIL" ? (
@@ -391,6 +394,7 @@ export default function PublicFormPage() {
                             type="email"
                             value={typeof value === "boolean" ? "" : (value ?? "")}
                             onChange={(e) => handleChange(key, e.target.value)}
+                            required={Boolean(field.isRequired)}
                             className="h-11 rounded-xl border-border/70 bg-background/80"
                           />
                         ) : field.type === "NUMBER" ? (
@@ -398,12 +402,14 @@ export default function PublicFormPage() {
                             type="number"
                             value={typeof value === "boolean" ? "" : (value ?? "")}
                             onChange={(e) => handleChange(key, e.target.value)}
+                            required={Boolean(field.isRequired)}
                             className="h-11 rounded-xl border-border/70 bg-background/80"
                           />
                         ) : field.type === "TEXT" && field.description ? (
                           <Textarea
                             value={typeof value === "boolean" ? "" : (value ?? "")}
                             onChange={(e) => handleChange(key, e.target.value)}
+                            required={Boolean(field.isRequired)}
                             className="min-h-28 rounded-xl border-border/70 bg-background/80"
                           />
                         ) : (
@@ -411,6 +417,7 @@ export default function PublicFormPage() {
                             type="text"
                             value={typeof value === "boolean" ? "" : (value ?? "")}
                             onChange={(e) => handleChange(key, e.target.value)}
+                            required={Boolean(field.isRequired)}
                             className="h-11 rounded-xl border-border/70 bg-background/80"
                           />
                         )}

@@ -1,22 +1,18 @@
+import { BarChart3 } from "lucide-react";
 import DashboardShell from "~/components/dashboard/DashboardShell";
-import TopNavbar from "~/components/dashboard/TopNavbar";
 import PageHeader from "~/components/dashboard/PageHeader";
+import NotBuiltYet from "~/components/dashboard/NotBuiltYet";
 
 export default function AnalyticsPage() {
   return (
     <DashboardShell>
-      <TopNavbar />
-      <div className="mx-auto flex w-full max-w-7xl flex-col gap-6 px-4 py-6 lg:px-6">
-        <PageHeader
-          title="Analytics"
-          subtitle="Track form traffic, completion rates, and response trends here."
-        />
-
-        <div className="rounded-2xl border border-dashed border-border/70 bg-card/70 p-8 text-sm text-muted-foreground shadow-sm backdrop-blur-sm">
-          Analytics is coming online soon. This route now exists so dashboard navigation stays
-          within the app instead of falling through to a 404.
-        </div>
-      </div>
+      <PageHeader title="Analytics" />
+      <NotBuiltYet
+        icon={<BarChart3 />}
+        planned="This page is meant to show how many people open and answer each form over time."
+        meanwhile="For now, open a form's Responses tab to see every answer it has received."
+        action={{ href: "/dashboard/responses", label: "Go to responses" }}
+      />
     </DashboardShell>
   );
 }

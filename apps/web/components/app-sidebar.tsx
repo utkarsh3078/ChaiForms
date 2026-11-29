@@ -1,23 +1,7 @@
 "use client";
 
 import * as React from "react";
-import {
-  IconCamera,
-  IconChartBar,
-  IconDashboard,
-  IconDatabase,
-  IconFileAi,
-  IconFileDescription,
-  IconFileWord,
-  IconFolder,
-  IconHelp,
-  IconInnerShadowTop,
-  IconListDetails,
-  IconReport,
-  IconSearch,
-  IconSettings,
-  IconUsers,
-} from "@tabler/icons-react";
+import Link from "next/link";
 
 import { NavUser } from "~/components/nav-user";
 import SidebarNav from "~/components/dashboard/SidebarNav";
@@ -27,39 +11,32 @@ import {
   SidebarContent,
   SidebarFooter,
   SidebarHeader,
-  SidebarMenu,
-  SidebarMenuButton,
-  SidebarMenuItem,
 } from "~/components/ui/sidebar";
 
 export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
   const { user } = useUser();
 
-  const sidebarUser = {
-    name: user?.fullName ?? "Product Owner",
-    email: user?.email ?? "test@example.com",
-    avatar: user?.profileImageUrl ?? "/avatars/user.svg",
-  };
-
   return (
     <Sidebar collapsible="offcanvas" {...props}>
-      <SidebarHeader>
-        <SidebarMenu>
-          <SidebarMenuItem>
-            <SidebarMenuButton asChild className="data-[slot=sidebar-menu-button]:p-1.5!">
-              <a href="#">
-                <IconInnerShadowTop className="size-5!" />
-                <span className="text-base font-semibold">ChaiForms</span>
-              </a>
-            </SidebarMenuButton>
-          </SidebarMenuItem>
-        </SidebarMenu>
+      <SidebarHeader className="px-4 pt-5 pb-3">
+        <Link
+          href="/dashboard"
+          className="w-fit rounded-md font-display text-xl font-bold tracking-[-0.02em] text-sidebar-foreground outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
+        >
+          ChaiForms
+        </Link>
       </SidebarHeader>
       <SidebarContent>
         <SidebarNav />
       </SidebarContent>
-      <SidebarFooter>
-        <NavUser user={sidebarUser} />
+      <SidebarFooter className="p-3">
+        <NavUser
+          user={{
+            name: user?.fullName ?? "",
+            email: user?.email ?? "",
+            avatar: user?.profileImageUrl ?? "",
+          }}
+        />
       </SidebarFooter>
     </Sidebar>
   );

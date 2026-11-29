@@ -1,16 +1,36 @@
 "use client";
 
-import { useState, type CSSProperties } from "react";
-import { Pencil, Plus, Trash2 } from "lucide-react";
-import Link from "next/link";
+import { useState } from "react";
 import { useParams } from "next/navigation";
 import { Controller, useForm } from "react-hook-form";
+import {
+  AtSign,
+  CalendarDays,
+  Hash,
+  KeyRound,
+  ListPlus,
+  Pencil,
+  Plus,
+  SquareCheck,
+  Trash2,
+  Type,
+  type LucideIcon,
+} from "lucide-react";
 
-import { AppSidebar } from "~/components/app-sidebar";
-import { SiteHeader } from "~/components/site-header";
-import { Badge } from "~/components/ui/badge";
+import FormDetailLayout from "~/components/dashboard/FormDetailLayout";
+import EmptyState from "~/components/dashboard/EmptyState";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "~/components/ui/alert-dialog";
 import { Button } from "~/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "~/components/ui/card";
+import { Checkbox } from "~/components/ui/checkbox";
 import {
   Dialog,
   DialogContent,
@@ -28,7 +48,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "~/components/ui/select";
-import { SidebarInset, SidebarProvider } from "~/components/ui/sidebar";
+import { Skeleton } from "~/components/ui/skeleton";
 import { Switch } from "~/components/ui/switch";
 import { Textarea } from "~/components/ui/textarea";
 import {
@@ -43,7 +63,7 @@ const FIELD_TYPES = ["TEXT", "EMAIL", "NUMBER", "DATE", "YES_NO", "PASSWORD"] as
 
 type FieldType = (typeof FIELD_TYPES)[number];
 
-type CreateFieldValues = {
+type FieldValues = {
   fieldDisplayText: string;
   fieldKey: string;
   type: FieldType;
@@ -51,22 +71,26 @@ type CreateFieldValues = {
   description: string;
 };
 
-type ExistingField = {
+type Field = {
   id: string;
+  fieldLabel: string;
   fieldKey: string;
+  type: string;
   index: string;
+  isRequired: boolean | null;
+  description: string | null;
 };
 
-const FIELD_TYPE_LABELS: Record<FieldType, string> = {
-  TEXT: "Text",
-  EMAIL: "Email",
-  NUMBER: "Number",
-  DATE: "Date",
-  YES_NO: "Yes / No",
-  PASSWORD: "Password",
+const FIELD_TYPE_META: Record<FieldType, { label: string; icon: LucideIcon }> = {
+  TEXT: { label: "Text", icon: Type },
+  EMAIL: { label: "Email", icon: AtSign },
+  NUMBER: { label: "Number", icon: Hash },
+  DATE: { label: "Date", icon: CalendarDays },
+  YES_NO: { label: "Yes / No", icon: SquareCheck },
+  PASSWORD: { label: "Password", icon: KeyRound },
 };
 
-const createFieldDefaultValues: CreateFieldValues = {
+const emptyFieldValues: FieldValues = {
   fieldDisplayText: "",
   fieldKey: "",
   type: "TEXT",
@@ -84,7 +108,7 @@ function toFieldKey(value: string) {
   );
 }
 
-function getAvailableFieldKey(label: string, requestedKey: string, fields?: ExistingField[]) {
+function getAvailableFieldKey(label: string, requestedKey: string, fields?: Field[]) {
   const baseKey = toFieldKey(requestedKey || label);
   const existingKeys = new Set(fields?.map((field) => field.fieldKey) ?? []);
 
@@ -98,7 +122,7 @@ function getAvailableFieldKey(label: string, requestedKey: string, fields?: Exis
   return `${baseKey}_${suffix}`;
 }
 
-function getNextFieldIndex(fields?: ExistingField[]) {
+function getNextFieldIndex(fields?: Field[]) {
   if (!fields?.length) return 1;
 
   const highestIndex = Math.max(
@@ -112,47 +136,59 @@ function getFieldType(value: string): FieldType {
   return FIELD_TYPES.includes(value as FieldType) ? (value as FieldType) : "TEXT";
 }
 
-export default function FormBuilderPage() {
+/** Renders a question with the same control the public form page uses for it. */
+function PreviewControl({ field }: { field: Field }) {
+  const type = getFieldType(field.type);
+  const isNameField = field.fieldKey === "name" || field.fieldLabel.toLowerCase() === "name";
+
+  if (isNameField) return <Input type="text" tabIndex={-1} />;
+  if (type === "YES_NO") {
+    return (
+      <div className="flex items-center gap-3 rounded-xl border border-border bg-card px-4 py-3">
+        <Checkbox tabIndex={-1} />
+        <span className="text-sm text-muted-foreground">No</span>
+      </div>
+    );
+  }
+  if (type === "TEXT" && field.description) return <Textarea tabIndex={-1} className="min-h-20" />;
+  const inputType = { EMAIL: "email", NUMBER: "number", DATE: "date", PASSWORD: "password", TEXT: "text" }[type];
+  return <Input type={inputType} tabIndex={-1} />;
+}
+
+export default function FormQuestionsPage() {
   const params = useParams<{ id: string }>();
   const formId = params?.id;
-  const { forms, isLoading, error } = useListForms();
+  const { forms } = useListForms();
   const { fields, isLoading: isFieldsLoading, error: fieldsError } = useGetFields(formId);
   const { createFieldAsync, error: createFieldError, status: createFieldStatus } = useCreateField();
   const { updateFieldAsync, error: updateFieldError, status: updateFieldStatus } = useUpdateField();
   const { deleteFieldAsync, status: deleteFieldStatus } = useDeleteField();
-  const [isFieldDialogOpen, setIsFieldDialogOpen] = useState(false);
+
+  const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [editingFieldId, setEditingFieldId] = useState<string | null>(null);
-  const [deletingFieldId, setDeletingFieldId] = useState<string | null>(null);
+  const [fieldToDelete, setFieldToDelete] = useState<Field | null>(null);
+
   const {
     control,
     register,
     handleSubmit,
     reset,
     formState: { errors },
-  } = useForm<CreateFieldValues>({
-    defaultValues: createFieldDefaultValues,
-  });
+  } = useForm<FieldValues>({ defaultValues: emptyFieldValues });
 
   const form = forms?.find((item) => item.id === formId);
-  const isCreatingField = createFieldStatus === "pending";
-  const isUpdatingField = updateFieldStatus === "pending";
-  const isDeletingField = deleteFieldStatus === "pending";
-  const isSavingField = isCreatingField || isUpdatingField;
+  const sortedFields = (fields ?? []).slice().sort((a, b) => Number(a.index) - Number(b.index));
+  const isSaving = createFieldStatus === "pending" || updateFieldStatus === "pending";
+  const isDeleting = deleteFieldStatus === "pending";
+  const saveError = createFieldError ?? updateFieldError;
 
-  const openCreateFieldDialog = () => {
+  const openCreateDialog = () => {
     setEditingFieldId(null);
-    reset(createFieldDefaultValues);
-    setIsFieldDialogOpen(true);
+    reset(emptyFieldValues);
+    setIsDialogOpen(true);
   };
 
-  const openEditFieldDialog = (field: {
-    id: string;
-    fieldLabel: string;
-    fieldKey: string;
-    type: string;
-    isRequired: boolean | null;
-    description: string | null;
-  }) => {
+  const openEditDialog = (field: Field) => {
     setEditingFieldId(field.id);
     reset({
       fieldDisplayText: field.fieldLabel,
@@ -161,377 +197,355 @@ export default function FormBuilderPage() {
       isRequired: Boolean(field.isRequired),
       description: field.description ?? "",
     });
-    setIsFieldDialogOpen(true);
+    setIsDialogOpen(true);
   };
 
-  const onFieldDialogOpenChange = (open: boolean) => {
-    setIsFieldDialogOpen(open);
-
+  const onDialogOpenChange = (open: boolean) => {
+    setIsDialogOpen(open);
     if (!open) {
       setEditingFieldId(null);
-      reset(createFieldDefaultValues);
+      reset(emptyFieldValues);
     }
   };
 
-  const onSaveField = async (values: CreateFieldValues) => {
+  const onSaveField = async (values: FieldValues) => {
     if (!formId) return;
 
     try {
-      const existingFields = fields?.filter((field) => field.id !== editingFieldId);
-      const fieldPayload = {
-        fieldDisplayText: values.fieldDisplayText,
-        fieldKey: getAvailableFieldKey(values.fieldDisplayText, values.fieldKey, existingFields),
+      const otherFields = fields?.filter((field) => field.id !== editingFieldId);
+      const payload = {
+        fieldDisplayText: values.fieldDisplayText.trim(),
+        fieldKey: getAvailableFieldKey(values.fieldDisplayText, values.fieldKey, otherFields),
         isRequired: values.isRequired,
         type: values.type,
         description: values.description.trim() || null,
       };
 
       if (editingFieldId) {
-        await updateFieldAsync({
-          id: editingFieldId,
-          ...fieldPayload,
-        });
+        await updateFieldAsync({ id: editingFieldId, ...payload });
       } else {
-        await createFieldAsync({
-          formId,
-          ...fieldPayload,
-          index: getNextFieldIndex(fields),
-        });
+        await createFieldAsync({ formId, ...payload, index: getNextFieldIndex(fields) });
       }
 
-      reset(createFieldDefaultValues);
-      setEditingFieldId(null);
-      setIsFieldDialogOpen(false);
+      onDialogOpenChange(false);
     } catch {
-      // The mutation hook exposes the error in the dialog.
+      // The mutation hook exposes the error, which the dialog shows.
     }
   };
 
-  const onDeleteField = async (id: string) => {
-    setDeletingFieldId(id);
+  const confirmDelete = async () => {
+    if (!fieldToDelete) return;
     try {
-      await deleteFieldAsync({ id });
+      await deleteFieldAsync({ id: fieldToDelete.id });
     } finally {
-      setDeletingFieldId(null);
+      setFieldToDelete(null);
     }
   };
+
+  const addButton = (
+    <Button onClick={openCreateDialog} disabled={!form}>
+      <Plus />
+      Add question
+    </Button>
+  );
 
   return (
-    <SidebarProvider
-      style={
-        {
-          "--sidebar-width": "calc(var(--spacing) * 72)",
-          "--header-height": "calc(var(--spacing) * 12)",
-        } as CSSProperties
-      }
-    >
-      <AppSidebar variant="inset" />
-      <SidebarInset>
-        <SiteHeader />
-        <div className="flex flex-1 flex-col p-4 lg:p-6">
-          <Card className="w-full max-w-6xl">
-            <CardHeader className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-              <div className="space-y-2">
-                <CardTitle>Form Builder</CardTitle>
-                <CardDescription>
-                  Edit and configure form {formId} from this builder page.
-                </CardDescription>
-                {formId ? (
-                  <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
-                    <span>Public form link:</span>
-                    <Button asChild variant="link" className="h-auto p-0 text-sm">
-                      <Link href={`/form/${formId}`} target="_blank" rel="noreferrer">
-                        /form/{formId}
-                      </Link>
-                    </Button>
-                    <span className="hidden sm:inline">
-                      Share this publicly to collect responses.
-                    </span>
-                  </div>
-                ) : null}
-              </div>
-              <Dialog open={isFieldDialogOpen} onOpenChange={onFieldDialogOpenChange}>
-                <div className="flex flex-wrap items-center gap-2">
-                  {formId ? (
-                    <Button asChild variant="outline">
-                      <Link href={`/form/${formId}`} target="_blank" rel="noreferrer">
-                        Open public form
-                      </Link>
-                    </Button>
-                  ) : null}
-                  <Button disabled={!form} onClick={openCreateFieldDialog}>
-                    <Plus />
-                    Add field
-                  </Button>
-                </div>
-                <DialogContent className="sm:max-w-2xl">
-                  <DialogHeader>
-                    <DialogTitle>
-                      {editingFieldId ? "Edit form field" : "Add form field"}
-                    </DialogTitle>
-                    <DialogDescription>
-                      {editingFieldId
-                        ? "Update this question for this form."
-                        : "Create a new question for this form."}
-                    </DialogDescription>
-                  </DialogHeader>
+    <FormDetailLayout formId={formId} active="questions">
+      <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_21rem] xl:gap-14">
+        <section aria-labelledby="questions-heading">
+          <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
+            <div>
+              <h2 id="questions-heading" className="font-display text-xl font-bold tracking-[-0.015em]">
+                Questions
+              </h2>
+              <p className="mt-1 text-sm text-muted-foreground">
+                People answer them in this order. New questions go at the end.
+              </p>
+            </div>
+            {sortedFields.length > 0 ? addButton : null}
+          </div>
 
-                  <form className="grid gap-4" onSubmit={handleSubmit(onSaveField)}>
-                    <div className="grid gap-2">
-                      <Label htmlFor="fieldDisplayText">Field label</Label>
-                      <Input
-                        id="fieldDisplayText"
-                        placeholder="Customer name"
-                        {...register("fieldDisplayText", {
-                          required: "Field label is required",
-                          maxLength: {
-                            value: 255,
-                            message: "Field label must be 255 characters or less",
-                          },
-                        })}
-                      />
-                      {errors.fieldDisplayText ? (
-                        <p className="text-sm text-destructive">
-                          {errors.fieldDisplayText.message}
+          {fieldsError ? (
+            <div className="rounded-2xl border border-destructive/40 bg-destructive/10 p-5 text-sm text-destructive">
+              Couldn&apos;t load questions: {fieldsError.message}
+            </div>
+          ) : isFieldsLoading ? (
+            <div className="space-y-3">
+              {Array.from({ length: 3 }).map((_, i) => (
+                <Skeleton key={i} className="h-20 w-full rounded-2xl" />
+              ))}
+            </div>
+          ) : sortedFields.length === 0 ? (
+            <EmptyState
+              icon={<ListPlus />}
+              title="Add your first question"
+              description="Pick an answer type for each question: text, email, number, date, yes or no, or password. You can change a question later."
+              action={addButton}
+            />
+          ) : (
+            <ol className="overflow-hidden rounded-2xl border border-border bg-card">
+              {sortedFields.map((field, position) => {
+                const meta = FIELD_TYPE_META[getFieldType(field.type)];
+                return (
+                  <li
+                    key={field.id}
+                    className="flex gap-4 border-b border-border px-5 py-4 last:border-0"
+                  >
+                    <span
+                      aria-hidden
+                      className="mt-0.5 font-display text-lg leading-6 font-bold text-muted-foreground tabular-nums"
+                    >
+                      {position + 1}
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <p className="text-[15px] leading-6 font-medium break-words">
+                        <span className="sr-only">Question {position + 1}: </span>
+                        {field.fieldLabel}
+                      </p>
+                      {field.description ? (
+                        <p className="mt-0.5 text-sm text-muted-foreground break-words">
+                          {field.description}
                         </p>
                       ) : null}
-                    </div>
-
-                    <div className="grid gap-4 sm:grid-cols-2">
-                      <div className="grid gap-2">
-                        <Label htmlFor="fieldKey">Field key</Label>
-                        <Input
-                          id="fieldKey"
-                          placeholder="customer_name"
-                          {...register("fieldKey", {
-                            maxLength: {
-                              value: 255,
-                              message: "Field key must be 255 characters or less",
-                            },
-                          })}
-                        />
-                        {errors.fieldKey ? (
-                          <p className="text-sm text-destructive">{errors.fieldKey.message}</p>
+                      <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
+                        <span className="inline-flex items-center gap-1.5 rounded-full bg-secondary px-2.5 py-1 text-muted-foreground">
+                          <meta.icon className="size-3.5" aria-hidden />
+                          {meta.label}
+                        </span>
+                        {field.isRequired ? (
+                          <span className="rounded-full border border-primary/40 px-2.5 py-1 text-primary">
+                            Required
+                          </span>
                         ) : null}
                       </div>
-
-                      <div className="grid gap-2">
-                        <Label>Field type</Label>
-                        <Controller
-                          control={control}
-                          name="type"
-                          render={({ field }) => (
-                            <Select value={field.value} onValueChange={field.onChange}>
-                              <SelectTrigger className="w-full">
-                                <SelectValue />
-                              </SelectTrigger>
-                              <SelectContent>
-                                {FIELD_TYPES.map((type) => (
-                                  <SelectItem key={type} value={type}>
-                                    {FIELD_TYPE_LABELS[type]}
-                                  </SelectItem>
-                                ))}
-                              </SelectContent>
-                            </Select>
-                          )}
-                        />
-                      </div>
                     </div>
-
-                    <Controller
-                      control={control}
-                      name="isRequired"
-                      render={({ field }) => (
-                        <div className="flex h-9 items-center justify-between gap-4 rounded-md border px-3">
-                          <Label htmlFor="isRequired">Required</Label>
-                          <Switch
-                            id="isRequired"
-                            checked={field.value}
-                            onCheckedChange={field.onChange}
-                          />
-                        </div>
-                      )}
-                    />
-
-                    <div className="grid gap-2">
-                      <Label htmlFor="description">Description</Label>
-                      <Textarea
-                        id="description"
-                        placeholder="Help text shown with this field"
-                        {...register("description")}
-                      />
-                    </div>
-
-                    {createFieldError || updateFieldError ? (
-                      <p className="text-sm text-destructive">
-                        {createFieldError?.message ?? updateFieldError?.message}
-                      </p>
-                    ) : null}
-
-                    <DialogFooter>
+                    <div className="flex shrink-0 items-start gap-1">
                       <Button
-                        type="button"
-                        variant="outline"
-                        onClick={() => onFieldDialogOpenChange(false)}
+                        variant="ghost"
+                        size="icon-sm"
+                        onClick={() => openEditDialog(field)}
+                        aria-label={`Edit question: ${field.fieldLabel}`}
+                        title="Edit question"
                       >
-                        Cancel
+                        <Pencil />
                       </Button>
-                      <Button type="submit" disabled={isSavingField}>
-                        {isSavingField
-                          ? editingFieldId
-                            ? "Saving..."
-                            : "Adding..."
-                          : editingFieldId
-                            ? "Save field"
-                            : "Add field"}
+                      <Button
+                        variant="ghost"
+                        size="icon-sm"
+                        onClick={() => setFieldToDelete(field)}
+                        aria-label={`Delete question: ${field.fieldLabel}`}
+                        title="Delete question"
+                        className="hover:text-destructive"
+                      >
+                        <Trash2 />
                       </Button>
-                    </DialogFooter>
-                  </form>
-                </DialogContent>
-              </Dialog>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              {isLoading ? <p className="text-sm text-muted-foreground">Loading form...</p> : null}
-              {error ? <p className="text-sm text-destructive">{error.message}</p> : null}
+                    </div>
+                  </li>
+                );
+              })}
+            </ol>
+          )}
+        </section>
 
-              {!isLoading && !error && !form ? (
-                <p className="text-sm text-muted-foreground">Form not found.</p>
-              ) : null}
-
-              {form ? (
-                <div className="grid gap-6">
-                  <div className="grid gap-4 rounded-lg border p-4">
-                    <div className="grid gap-1">
-                      <span className="text-xs uppercase tracking-wide text-muted-foreground">
-                        Title
-                      </span>
-                      <p className="text-sm font-medium">{form.title}</p>
+        <aside aria-labelledby="preview-heading" className="lg:sticky lg:top-8 lg:self-start">
+          <h2 id="preview-heading" className="font-display text-xl font-bold tracking-[-0.015em]">
+            Preview
+          </h2>
+          <p className="mt-1 mb-5 text-sm text-muted-foreground">
+            The questions as people see them on the public page.
+          </p>
+          <div
+            inert
+            className="rounded-2xl border border-border bg-background p-5 shadow-[0_24px_48px_-32px_rgba(0,0,0,0.8)]"
+          >
+            <p className="font-display text-lg leading-snug font-bold">{form?.title ?? "Your form"}</p>
+            {sortedFields.length === 0 ? (
+              <p className="mt-4 rounded-xl border border-dashed border-border p-4 text-sm text-muted-foreground">
+                Questions you add appear here.
+              </p>
+            ) : (
+              <div className="mt-4 space-y-4">
+                {sortedFields.map((field) => (
+                  <div key={field.id}>
+                    <div className="mb-2 flex items-center justify-between gap-3">
+                      <span className="text-sm font-medium break-words">{field.fieldLabel}</span>
+                      {field.isRequired ? (
+                        <span className="shrink-0 text-xs text-muted-foreground">Required</span>
+                      ) : null}
                     </div>
-                    <div className="grid gap-1">
-                      <span className="text-xs uppercase tracking-wide text-muted-foreground">
-                        Description
-                      </span>
-                      <p className="text-sm">{form.description ?? "No description provided"}</p>
-                    </div>
-                    <div className="grid gap-1 sm:grid-cols-2">
-                      <div className="grid gap-1">
-                        <span className="text-xs uppercase tracking-wide text-muted-foreground">
-                          Expiry date
-                        </span>
-                        <p className="text-sm">{new Date(form.expiryDate).toLocaleDateString()}</p>
-                      </div>
-                      <div className="grid gap-1">
-                        <span className="text-xs uppercase tracking-wide text-muted-foreground">
-                          Expiry time
-                        </span>
-                        <p className="text-sm">{new Date(form.expiryTime).toLocaleTimeString()}</p>
-                      </div>
-                    </div>
-                    <div className="grid gap-1 sm:grid-cols-2">
-                      <div className="grid gap-1">
-                        <span className="text-xs uppercase tracking-wide text-muted-foreground">
-                          Created at
-                        </span>
-                        <p className="text-sm">
-                          {form.createdAt ? new Date(form.createdAt).toLocaleString() : "Not set"}
-                        </p>
-                      </div>
-                      <div className="grid gap-1">
-                        <span className="text-xs uppercase tracking-wide text-muted-foreground">
-                          Updated at
-                        </span>
-                        <p className="text-sm">
-                          {form.updatedAt ? new Date(form.updatedAt).toLocaleString() : "Not set"}
-                        </p>
-                      </div>
-                    </div>
-                    <div className="grid gap-1">
-                      <span className="text-xs uppercase tracking-wide text-muted-foreground">
-                        Form ID
-                      </span>
-                      <p className="break-all text-sm">{form.id}</p>
-                    </div>
-                  </div>
-
-                  <div className="grid gap-4">
-                    <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-                      <div className="space-y-1">
-                        <h3 className="text-base font-semibold">Fields</h3>
-                        <p className="text-sm text-muted-foreground">
-                          {fields?.length ? `${fields.length} fields configured` : "No fields yet"}
-                        </p>
-                      </div>
-                    </div>
-
-                    {fieldsError ? (
-                      <p className="text-sm text-destructive">{fieldsError.message}</p>
+                    {field.description ? (
+                      <p className="mb-2 text-xs text-muted-foreground">{field.description}</p>
                     ) : null}
-
-                    {isFieldsLoading ? (
-                      <p className="text-sm text-muted-foreground">Loading fields...</p>
-                    ) : fields && fields.length > 0 ? (
-                      <div className="grid gap-3">
-                        {fields.map((field) => (
-                          <div
-                            key={field.id}
-                            className="grid gap-3 rounded-lg border p-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-start"
-                          >
-                            <div className="grid min-w-0 gap-2">
-                              <div className="flex flex-wrap items-center gap-2">
-                                <Badge variant="outline">#{Number(field.index)}</Badge>
-                                <h4 className="min-w-0 truncate text-sm font-medium">
-                                  {field.fieldLabel}
-                                </h4>
-                                <Badge variant="secondary">
-                                  {FIELD_TYPE_LABELS[field.type as FieldType] ?? field.type}
-                                </Badge>
-                                {field.isRequired ? (
-                                  <Badge variant="default">Required</Badge>
-                                ) : null}
-                              </div>
-
-                              <div className="grid gap-1 text-sm text-muted-foreground">
-                                {field.description ? <p>{field.description}</p> : null}
-                                <p className="break-all text-xs">Key: {field.fieldKey}</p>
-                              </div>
-                            </div>
-
-                            <div className="flex items-center gap-1 sm:justify-end">
-                              <Button
-                                type="button"
-                                variant="ghost"
-                                size="icon-sm"
-                                onClick={() => openEditFieldDialog(field)}
-                              >
-                                <Pencil />
-                                <span className="sr-only">Edit field</span>
-                              </Button>
-                              <Button
-                                type="button"
-                                variant="ghost"
-                                size="icon-sm"
-                                disabled={isDeletingField && deletingFieldId === field.id}
-                                onClick={() => onDeleteField(field.id)}
-                              >
-                                <Trash2 />
-                                <span className="sr-only">Delete field</span>
-                              </Button>
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    ) : (
-                      <div className="rounded-lg border border-dashed p-6 text-sm text-muted-foreground">
-                        Add your first field to start building this form.
-                      </div>
-                    )}
+                    <PreviewControl field={field} />
                   </div>
+                ))}
+                <div className="rounded-md bg-primary py-2 text-center text-sm font-medium text-primary-foreground">
+                  Submit
                 </div>
+              </div>
+            )}
+          </div>
+        </aside>
+      </div>
+
+      <Dialog open={isDialogOpen} onOpenChange={onDialogOpenChange}>
+        <DialogContent className="sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle className="font-display text-xl tracking-[-0.015em]">
+              {editingFieldId ? "Edit question" : "Add a question"}
+            </DialogTitle>
+            <DialogDescription>
+              {editingFieldId
+                ? "Changes apply to the public page straight away."
+                : "It's added after the last question on the form."}
+            </DialogDescription>
+          </DialogHeader>
+
+          <form className="grid gap-5" onSubmit={handleSubmit(onSaveField)}>
+            <div className="grid gap-2">
+              <Label htmlFor="field-label">Question</Label>
+              <Input
+                id="field-label"
+                placeholder="e.g. What's your name?"
+                autoFocus
+                aria-invalid={Boolean(errors.fieldDisplayText)}
+                {...register("fieldDisplayText", {
+                  validate: (value) => value.trim().length > 0 || "Write the question.",
+                  maxLength: { value: 255, message: "Keep the question to 255 characters." },
+                })}
+              />
+              {errors.fieldDisplayText ? (
+                <p className="text-sm text-destructive">{errors.fieldDisplayText.message}</p>
               ) : null}
-            </CardContent>
-          </Card>
-        </div>
-      </SidebarInset>
-    </SidebarProvider>
+            </div>
+
+            <div className="grid gap-2">
+              <Label htmlFor="field-type">Answer type</Label>
+              <Controller
+                control={control}
+                name="type"
+                render={({ field }) => (
+                  <Select value={field.value} onValueChange={field.onChange}>
+                    <SelectTrigger id="field-type" className="w-full">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {FIELD_TYPES.map((type) => {
+                        const meta = FIELD_TYPE_META[type];
+                        return (
+                          <SelectItem key={type} value={type}>
+                            <meta.icon aria-hidden />
+                            {meta.label}
+                          </SelectItem>
+                        );
+                      })}
+                    </SelectContent>
+                  </Select>
+                )}
+              />
+            </div>
+
+            <Controller
+              control={control}
+              name="isRequired"
+              render={({ field }) => (
+                <div className="flex items-start justify-between gap-4 rounded-xl border border-border px-4 py-3">
+                  <div>
+                    <Label htmlFor="field-required">Required</Label>
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      People can&apos;t send the form until they answer this.
+                    </p>
+                  </div>
+                  <Switch
+                    id="field-required"
+                    checked={field.value}
+                    onCheckedChange={field.onChange}
+                  />
+                </div>
+              )}
+            />
+
+            <div className="grid gap-2">
+              <Label htmlFor="field-hint">
+                Hint <span className="font-normal text-muted-foreground">(optional)</span>
+              </Label>
+              <Textarea
+                id="field-hint"
+                placeholder="e.g. Sugar, no sugar, a biscuit on the side."
+                className="min-h-20"
+                {...register("description")}
+              />
+              <p className="text-xs text-muted-foreground">
+                Text questions with a hint get a larger answer box.
+              </p>
+            </div>
+
+            <details className="group rounded-xl border border-border px-4 py-3">
+              <summary className="cursor-pointer text-sm text-muted-foreground outline-none select-none group-open:mb-3 focus-visible:text-foreground">
+                More options
+              </summary>
+              <div className="grid gap-2">
+                <Label htmlFor="field-key">Key</Label>
+                <Input
+                  id="field-key"
+                  placeholder="Made from the question if left blank"
+                  {...register("fieldKey", {
+                    maxLength: { value: 255, message: "Keep the key to 255 characters." },
+                  })}
+                />
+                <p className="text-xs text-muted-foreground">
+                  A short ID for this question, unique within the form.
+                </p>
+                {errors.fieldKey ? (
+                  <p className="text-sm text-destructive">{errors.fieldKey.message}</p>
+                ) : null}
+              </div>
+            </details>
+
+            {saveError ? <p className="text-sm text-destructive">{saveError.message}</p> : null}
+
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => onDialogOpenChange(false)}>
+                Cancel
+              </Button>
+              <Button type="submit" disabled={isSaving}>
+                {isSaving
+                  ? editingFieldId
+                    ? "Saving…"
+                    : "Adding…"
+                  : editingFieldId
+                    ? "Save changes"
+                    : "Add question"}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      <AlertDialog open={Boolean(fieldToDelete)} onOpenChange={(open) => !open && setFieldToDelete(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete this question?</AlertDialogTitle>
+            <AlertDialogDescription>
+              &ldquo;{fieldToDelete?.fieldLabel}&rdquo; will be removed from the public page, and
+              its column will no longer appear in the responses table. This can&apos;t be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={isDeleting}>Keep question</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={(event) => {
+                event.preventDefault();
+                void confirmDelete();
+              }}
+              disabled={isDeleting}
+              className="bg-destructive text-background hover:bg-destructive/90"
+            >
+              {isDeleting ? "Deleting…" : "Delete question"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </FormDetailLayout>
   );
 }

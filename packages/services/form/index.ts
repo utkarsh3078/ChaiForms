@@ -1,4 +1,4 @@
-import { db, desc, eq, asc } from "@repo/database";
+import { db, desc, eq, asc, and } from "@repo/database";
 import { formsTable } from "@repo/database/models/form";
 import { formSubmissionTable } from "@repo/database/models/form-submissions";
 import { formsFieldsTable } from "@repo/database/models/form-field";
@@ -228,6 +228,26 @@ class FormService {
 
     if (form.expiryTime.getTime() <= Date.now()) {
       throw new Error("Time for filling is up. The form is closed.");
+    }
+
+    // Required questions must have a non-blank answer. Yes / No fields always carry
+    // "true" or "false", so they count as answered.
+    const requiredFields = await db
+      .select({ id: formsFieldsTable.id, label: formsFieldsTable.fieldLabel })
+      .from(formsFieldsTable)
+      .where(
+        and(eq(formsFieldsTable.formId, parsed.formId), eq(formsFieldsTable.isRequired, true)),
+      );
+
+    const answers = new Map(parsed.values.map((item) => [item.formFieldId, item.value]));
+    const unanswered = requiredFields.filter(
+      (field) => String(answers.get(field.id) ?? "").trim() === "",
+    );
+
+    if (unanswered.length > 0) {
+      throw new Error(
+        `Answer the required questions: ${unanswered.map((field) => field.label).join(", ")}.`,
+      );
     }
 
     const insertObj = {

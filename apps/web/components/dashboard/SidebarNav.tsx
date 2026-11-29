@@ -1,48 +1,90 @@
 "use client";
 
-import React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { BarChart3, FileText, Inbox, LayoutTemplate, Settings } from "lucide-react";
 import {
-  IconListDetails,
-  IconChartBar,
-  IconUsers,
-  IconSettings,
-  IconLayoutDashboard,
-  IconInbox,
-} from "@tabler/icons-react";
-import { SidebarMenu, SidebarMenuItem, SidebarMenuButton } from "~/components/ui/sidebar";
+  SidebarGroup,
+  SidebarGroupContent,
+  SidebarGroupLabel,
+  SidebarMenu,
+  SidebarMenuBadge,
+  SidebarMenuButton,
+  SidebarMenuItem,
+  useSidebar,
+} from "~/components/ui/sidebar";
+
+const MAIN_ITEMS = [
+  {
+    title: "Forms",
+    url: "/dashboard",
+    icon: FileText,
+    isActive: (path: string) => path === "/dashboard" || path.startsWith("/dashboard/forms"),
+  },
+  {
+    title: "Responses",
+    url: "/dashboard/responses",
+    icon: Inbox,
+    isActive: (path: string) => path.startsWith("/dashboard/responses"),
+  },
+];
+
+// Placeholder pages: they exist and are linked, but are clearly marked as not built yet.
+const SOON_ITEMS = [
+  { title: "Analytics", url: "/dashboard/analytics", icon: BarChart3 },
+  { title: "Templates", url: "/dashboard/templates", icon: LayoutTemplate },
+  { title: "Settings", url: "/dashboard/settings", icon: Settings },
+];
 
 export function SidebarNav() {
-  const pathname = usePathname();
-
-  const items = [
-    { title: "Dashboard", url: "/dashboard", icon: IconLayoutDashboard },
-    { title: "Forms", url: "/dashboard/forms", icon: IconListDetails },
-    { title: "Analytics", url: "/dashboard/analytics", icon: IconChartBar },
-    { title: "Responses", url: "/dashboard/responses", icon: IconInbox },
-    { title: "Templates", url: "/dashboard/templates", icon: IconUsers },
-    { title: "Settings", url: "/dashboard/settings", icon: IconSettings },
-  ];
+  const pathname = usePathname() ?? "";
+  const { setOpenMobile } = useSidebar();
+  const closeOnMobile = () => setOpenMobile(false);
 
   return (
-    <nav aria-label="Main" className="px-2">
-      <SidebarMenu>
-        {items.map((item) => (
-          <SidebarMenuItem key={item.title}>
-            <SidebarMenuButton
-              asChild
-              isActive={pathname === item.url || pathname.startsWith(`${item.url}/`)}
-            >
-              <Link href={item.url} className="flex items-center gap-3">
-                <item.icon />
-                <span>{item.title}</span>
-              </Link>
-            </SidebarMenuButton>
-          </SidebarMenuItem>
-        ))}
-      </SidebarMenu>
-    </nav>
+    <>
+      <SidebarGroup>
+        <SidebarGroupContent>
+          <SidebarMenu>
+            {MAIN_ITEMS.map((item) => (
+              <SidebarMenuItem key={item.title}>
+                <SidebarMenuButton asChild isActive={item.isActive(pathname)} className="h-9">
+                  <Link href={item.url} onClick={closeOnMobile}>
+                    <item.icon />
+                    <span>{item.title}</span>
+                  </Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+            ))}
+          </SidebarMenu>
+        </SidebarGroupContent>
+      </SidebarGroup>
+
+      <SidebarGroup>
+        <SidebarGroupLabel>Not built yet</SidebarGroupLabel>
+        <SidebarGroupContent>
+          <SidebarMenu>
+            {SOON_ITEMS.map((item) => (
+              <SidebarMenuItem key={item.title}>
+                <SidebarMenuButton
+                  asChild
+                  isActive={pathname.startsWith(item.url)}
+                  className="h-9 text-sidebar-foreground/70"
+                >
+                  <Link href={item.url} onClick={closeOnMobile}>
+                    <item.icon />
+                    <span>{item.title}</span>
+                  </Link>
+                </SidebarMenuButton>
+                <SidebarMenuBadge className="rounded-full border border-sidebar-border px-1.5 text-[11px] font-normal text-sidebar-foreground/60">
+                  Soon
+                </SidebarMenuBadge>
+              </SidebarMenuItem>
+            ))}
+          </SidebarMenu>
+        </SidebarGroupContent>
+      </SidebarGroup>
+    </>
   );
 }
 
