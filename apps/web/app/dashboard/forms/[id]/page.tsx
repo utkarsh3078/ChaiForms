@@ -6,6 +6,7 @@ import { Controller, useForm } from "react-hook-form";
 import {
   AtSign,
   CalendarDays,
+  Eye,
   Hash,
   KeyRound,
   ListPlus,
@@ -30,7 +31,7 @@ import {
   AlertDialogTitle,
 } from "~/components/ui/alert-dialog";
 import { Button } from "~/components/ui/button";
-import { Checkbox } from "~/components/ui/checkbox";
+import { ResponseField } from "~/components/ResponseField";
 import {
   Dialog,
   DialogContent,
@@ -136,25 +137,6 @@ function getFieldType(value: string): FieldType {
   return FIELD_TYPES.includes(value as FieldType) ? (value as FieldType) : "TEXT";
 }
 
-/** Renders a question with the same control the public form page uses for it. */
-function PreviewControl({ field }: { field: Field }) {
-  const type = getFieldType(field.type);
-  const isNameField = field.fieldKey === "name" || field.fieldLabel.toLowerCase() === "name";
-
-  if (isNameField) return <Input type="text" tabIndex={-1} />;
-  if (type === "YES_NO") {
-    return (
-      <div className="flex items-center gap-3 rounded-xl border border-border bg-card px-4 py-3">
-        <Checkbox tabIndex={-1} />
-        <span className="text-sm text-muted-foreground">No</span>
-      </div>
-    );
-  }
-  if (type === "TEXT" && field.description) return <Textarea tabIndex={-1} className="min-h-20" />;
-  const inputType = { EMAIL: "email", NUMBER: "number", DATE: "date", PASSWORD: "password", TEXT: "text" }[type];
-  return <Input type={inputType} tabIndex={-1} />;
-}
-
 export default function FormQuestionsPage() {
   const params = useParams<{ id: string }>();
   const formId = params?.id;
@@ -251,15 +233,18 @@ export default function FormQuestionsPage() {
 
   return (
     <FormDetailLayout formId={formId} active="questions">
-      <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_21rem] xl:gap-14">
+      <div className="grid items-start gap-7 xl:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] xl:gap-6">
         <section aria-labelledby="questions-heading">
           <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
             <div>
-              <h2 id="questions-heading" className="font-display text-xl font-bold tracking-[-0.015em]">
+              <h2
+                id="questions-heading"
+                className="font-display text-xl font-bold tracking-[-0.015em]"
+              >
                 Questions
               </h2>
               <p className="mt-1 text-sm text-muted-foreground">
-                People answer them in this order. New questions go at the end.
+                In the order people will answer them.
               </p>
             </div>
             {sortedFields.length > 0 ? addButton : null}
@@ -283,27 +268,27 @@ export default function FormQuestionsPage() {
               action={addButton}
             />
           ) : (
-            <ol className="overflow-hidden rounded-2xl border border-border bg-card">
+            <ol className="space-y-3">
               {sortedFields.map((field, position) => {
                 const meta = FIELD_TYPE_META[getFieldType(field.type)];
                 return (
                   <li
                     key={field.id}
-                    className="flex gap-4 border-b border-border px-5 py-4 last:border-0"
+                    className="flex gap-3 rounded-2xl border border-border bg-card p-4 transition-colors hover:border-input sm:gap-4 sm:p-5"
                   >
                     <span
                       aria-hidden
-                      className="mt-0.5 font-display text-lg leading-6 font-bold text-muted-foreground tabular-nums"
+                      className="grid size-8 shrink-0 place-items-center rounded-lg bg-secondary font-mono text-xs text-primary tabular-nums"
                     >
-                      {position + 1}
+                      {String(position + 1).padStart(2, "0")}
                     </span>
                     <div className="min-w-0 flex-1">
-                      <p className="text-[15px] leading-6 font-medium break-words">
+                      <p className="text-[15px] leading-6 font-semibold [overflow-wrap:anywhere]">
                         <span className="sr-only">Question {position + 1}: </span>
                         {field.fieldLabel}
                       </p>
                       {field.description ? (
-                        <p className="mt-0.5 text-sm text-muted-foreground break-words">
+                        <p className="mt-1 text-sm text-muted-foreground [overflow-wrap:anywhere]">
                           {field.description}
                         </p>
                       ) : null}
@@ -347,42 +332,44 @@ export default function FormQuestionsPage() {
           )}
         </section>
 
-        <aside aria-labelledby="preview-heading" className="lg:sticky lg:top-8 lg:self-start">
-          <h2 id="preview-heading" className="font-display text-xl font-bold tracking-[-0.015em]">
-            Preview
-          </h2>
-          <p className="mt-1 mb-5 text-sm text-muted-foreground">
-            The questions as people see them on the public page.
-          </p>
-          <div
-            inert
-            className="rounded-2xl border border-border bg-background p-5 shadow-[0_24px_48px_-32px_rgba(0,0,0,0.8)]"
-          >
-            <p className="font-display text-lg leading-snug font-bold">{form?.title ?? "Your form"}</p>
-            {sortedFields.length === 0 ? (
-              <p className="mt-4 rounded-xl border border-dashed border-border p-4 text-sm text-muted-foreground">
+        <aside
+          aria-labelledby="preview-heading"
+          className="min-w-0 overflow-hidden rounded-2xl border border-border bg-card"
+        >
+          <div className="flex items-center gap-2.5 border-b border-border bg-secondary/45 px-5 py-4">
+            <Eye aria-hidden className="size-4 text-primary" />
+            <h2 id="preview-heading" className="font-display text-base font-bold">
+              Form preview
+            </h2>
+          </div>
+          <div inert className="p-5 sm:p-6">
+            <p className="font-display text-2xl leading-tight font-bold tracking-tight [overflow-wrap:anywhere]">
+              {form?.title ?? "Your form"}
+            </p>
+            {form?.description && (
+              <p className="mt-2 text-sm leading-relaxed text-muted-foreground [overflow-wrap:anywhere]">
+                {form.description}
+              </p>
+            )}
+            {isFieldsLoading ? (
+              <Skeleton className="mt-5 h-20 rounded-lg" />
+            ) : sortedFields.length === 0 ? (
+              <p className="mt-5 border-t border-border pt-5 text-sm text-muted-foreground">
                 Questions you add appear here.
               </p>
             ) : (
-              <div className="mt-4 space-y-4">
-                {sortedFields.map((field) => (
-                  <div key={field.id}>
-                    <div className="mb-2 flex items-center justify-between gap-3">
-                      <span className="text-sm font-medium break-words">{field.fieldLabel}</span>
-                      {field.isRequired ? (
-                        <span className="shrink-0 text-xs text-muted-foreground">Required</span>
-                      ) : null}
+              <>
+                <div className="mt-5 divide-y divide-border border-y border-border">
+                  {sortedFields.map((field) => (
+                    <div key={field.id} className="py-4">
+                      <ResponseField field={field} />
                     </div>
-                    {field.description ? (
-                      <p className="mb-2 text-xs text-muted-foreground">{field.description}</p>
-                    ) : null}
-                    <PreviewControl field={field} />
-                  </div>
-                ))}
-                <div className="rounded-md bg-primary py-2 text-center text-sm font-medium text-primary-foreground">
-                  Submit
+                  ))}
                 </div>
-              </div>
+                <Button type="button" className="mt-5">
+                  Submit response
+                </Button>
+              </>
             )}
           </div>
         </aside>
@@ -522,7 +509,10 @@ export default function FormQuestionsPage() {
         </DialogContent>
       </Dialog>
 
-      <AlertDialog open={Boolean(fieldToDelete)} onOpenChange={(open) => !open && setFieldToDelete(null)}>
+      <AlertDialog
+        open={Boolean(fieldToDelete)}
+        onOpenChange={(open) => !open && setFieldToDelete(null)}
+      >
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Delete this question?</AlertDialogTitle>

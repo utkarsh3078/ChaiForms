@@ -1,451 +1,215 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { useParams } from "next/navigation";
-import { CheckCircle2, Clock3, ShieldCheck, Sparkles } from "lucide-react";
+import { useEffect, useState, type FormEvent } from "react";
+import { ArrowRight, Check, Clock3, FileText, ListChecks, LockKeyhole } from "lucide-react";
 
-import { useCreateSubmission, useGetFormById } from "~/hooks/api/form";
-import { Badge } from "~/components/ui/badge";
+import { ResponseField } from "~/components/ResponseField";
+import { FormStatusPill, getFormStatus } from "~/components/dashboard/form-status";
 import { Button } from "~/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "~/components/ui/card";
-import { Checkbox } from "~/components/ui/checkbox";
-import { GlareCard } from "~/components/ui/glare-card";
-import { Input } from "~/components/ui/input";
-import { Label } from "~/components/ui/label";
 import { Skeleton } from "~/components/ui/skeleton";
-import { Textarea } from "~/components/ui/textarea";
-import { cn } from "~/lib/utils";
+import { useCreateSubmission, useGetFormById } from "~/hooks/api/form";
 
-export default function PublicFormPage() {
-  const params = useParams() as { form_id?: string } | null;
-  const formId = params?.form_id;
+type PublicFormData = ReturnType<typeof useGetFormById>;
 
-  const { form, fields, isLoading, error } = useGetFormById(formId);
-  const { createSubmissionAsync, status: submitStatus } = useCreateSubmission();
-
+function FormResponse({
+  form,
+  fields,
+}: {
+  form: NonNullable<PublicFormData["form"]>;
+  fields: NonNullable<PublicFormData["fields"]>;
+}) {
   const [values, setValues] = useState<Record<string, string | boolean>>({});
   const [submitted, setSubmitted] = useState(false);
-  const [submissionError, setSubmissionError] = useState<string | null>(null);
-  const [now, setNow] = useState(() => Date.now());
-
-  const initialValues = useMemo(() => {
-    const initial: Record<string, string | boolean> = {};
-
-    (fields ?? [])
-      .slice()
-      .sort((a, b) => Number(a.index) - Number(b.index))
-      .forEach((field) => {
-        initial[field.id] = field.type === "YES_NO" ? false : "";
-      });
-
-    return initial;
-  }, [fields]);
+  const [serverClosed, setServerClosed] = useState(false);
+  const [message, setMessage] = useState("");
+  const [now, setNow] = useState(Date.now);
+  const { createSubmission, status: submitStatus } = useCreateSubmission();
+  const expires = new Date(form.expiryTime).getTime();
+  const status = getFormStatus(form.expiryTime, serverClosed ? Math.max(expires, now) : now);
+  const closed = status.state === "closed";
+  const sortedFields = fields.slice().sort((a, b) => Number(a.index) - Number(b.index));
 
   useEffect(() => {
-    setValues(initialValues);
-    setSubmitted(false);
-    setSubmissionError(null);
-  }, [initialValues]);
+    if (closed) return;
+    const timer = window.setTimeout(
+      () => setNow(Date.now()),
+      Math.min(60_000, Math.max(1, expires - Date.now())),
+    );
+    return () => window.clearTimeout(timer);
+  }, [closed, expires, now]);
 
-  useEffect(() => {
-    if (!form) return;
-
-    const expiryTimestamp = new Date(form.expiryTime).getTime();
-    const remaining = expiryTimestamp - Date.now();
-
-    if (remaining <= 0) {
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (closed || submitStatus === "pending" || !fields.length) return;
+    if (Date.now() >= expires) {
       setNow(Date.now());
       return;
     }
-
-    const timeout = window.setTimeout(() => {
-      setNow(Date.now());
-    }, remaining + 1);
-
-    return () => window.clearTimeout(timeout);
-  }, [form]);
-
-  const sortedFields = useMemo(
-    () => (fields ?? []).slice().sort((a, b) => Number(a.index) - Number(b.index)),
-    [fields],
-  );
-
-  const fieldCount = sortedFields.length;
-  const requiredCount = sortedFields.filter((field) => Boolean(field.isRequired)).length;
-  const expiryTimestamp = form ? new Date(form.expiryTime).getTime() : null;
-  const isFormClosed = Boolean(expiryTimestamp && now >= expiryTimestamp);
-  const expiryLabel = form ? new Date(form.expiryTime).toLocaleString() : "";
-
-  if (isLoading) {
-    return (
-      <main className="relative min-h-screen overflow-hidden bg-background px-4 py-6 md:px-6">
-        <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_left,rgba(255,255,255,0.08),transparent_35%),radial-gradient(circle_at_top_right,rgba(255,255,255,0.05),transparent_28%)] opacity-80 dark:opacity-40" />
-        <div className="relative mx-auto flex w-full max-w-7xl flex-col gap-6">
-          <Skeleton className="h-40 rounded-3xl border border-border/60 bg-card/70" />
-          <Skeleton className="h-105 rounded-3xl border border-border/60 bg-card/70" />
-          <Skeleton className="h-130 rounded-3xl border border-border/60 bg-card/70" />
-        </div>
-      </main>
-    );
-  }
-
-  if (error) {
-    return (
-      <main className="relative min-h-screen overflow-hidden bg-background px-4 py-6 md:px-6">
-        <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_left,rgba(255,255,255,0.08),transparent_35%),radial-gradient(circle_at_top_right,rgba(255,255,255,0.05),transparent_28%)] opacity-80 dark:opacity-40" />
-        <div className="relative mx-auto flex w-full max-w-7xl items-center justify-center py-24">
-          <Card className="w-full max-w-xl rounded-3xl border-border/70 bg-card/80 shadow-xl backdrop-blur-sm">
-            <CardContent className="p-8 text-center">
-              <div className="mx-auto mb-4 flex size-12 items-center justify-center rounded-full border border-destructive/20 bg-destructive/10 text-destructive">
-                <ShieldCheck className="size-5" />
-              </div>
-              <h1 className="text-2xl font-semibold tracking-tight">Could not load this form</h1>
-              <p className="mt-2 text-sm text-muted-foreground">{error.message}</p>
-            </CardContent>
-          </Card>
-        </div>
-      </main>
-    );
-  }
-
-  if (!form) {
-    return (
-      <main className="relative min-h-screen overflow-hidden bg-background px-4 py-6 md:px-6">
-        <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_left,rgba(255,255,255,0.08),transparent_35%),radial-gradient(circle_at_top_right,rgba(255,255,255,0.05),transparent_28%)] opacity-80 dark:opacity-40" />
-        <div className="relative mx-auto flex w-full max-w-7xl items-center justify-center py-24">
-          <Card className="w-full max-w-xl rounded-3xl border-border/70 bg-card/80 shadow-xl backdrop-blur-sm">
-            <CardContent className="p-8 text-center">
-              <div className="mx-auto mb-4 flex size-12 items-center justify-center rounded-full border border-border bg-muted/40 text-muted-foreground">
-                <Sparkles className="size-5" />
-              </div>
-              <h1 className="text-2xl font-semibold tracking-tight">Form not found</h1>
-              <p className="mt-2 text-sm text-muted-foreground">
-                The public link is invalid or the form has not been published yet.
-              </p>
-            </CardContent>
-          </Card>
-        </div>
-      </main>
-    );
-  }
-
-  function handleChange(fieldId: string, v: any) {
-    setSubmissionError(null);
-    setValues((s) => ({ ...s, [fieldId]: v }));
-  }
-
-  function handleSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    if (!formId) return;
-
-    if (isFormClosed) {
-      setSubmissionError("Time for filling is up. The form is closed.");
-      return;
-    }
-
-    const payloadValues = (fields ?? [])
-      .map((f) => ({ formFieldId: f.id, value: String(values[f.id] ?? "") }))
-      .filter((v) => v.formFieldId);
-
-    createSubmissionAsync(
-      { formId, values: payloadValues },
+    setMessage("");
+    createSubmission(
+      {
+        formId: form.id,
+        values: fields.map((field) => ({
+          formFieldId: field.id,
+          value: String(values[field.id] ?? (field.type === "YES_NO" ? false : "")),
+        })),
+      },
       {
         onSuccess: () => {
           setSubmitted(true);
-          setValues(initialValues);
-          setSubmissionError(null);
+          setValues({});
         },
-        onError: (err) => {
-          const message = err instanceof Error ? err.message : "Failed to submit form.";
-
-          if (
-            message.toLowerCase().includes("closed") ||
-            message.toLowerCase().includes("expired")
-          ) {
-            setSubmissionError("Time for filling is up. The form is closed.");
-            setNow(Date.now());
-            return;
-          }
-
-          setSubmissionError(message);
+        onError: (error) => {
+          if (/closed|expired/i.test(error.message)) setServerClosed(true);
+          else setMessage(error.message || "Couldn’t submit your response. Please try again.");
         },
       },
     );
   }
 
   return (
-    <main className="relative min-h-screen overflow-hidden bg-background px-4 py-6 md:px-6">
-      <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_left,rgba(255,255,255,0.08),transparent_35%),radial-gradient(circle_at_top_right,rgba(255,255,255,0.05),transparent_28%)] opacity-80 dark:opacity-40" />
-      <div className="absolute inset-x-0 top-0 h-64 bg-linear-to-b from-background/40 via-transparent to-transparent" />
+    <>
+      <header className="pb-7 sm:pb-9">
+        <FormStatusPill status={status} />
+        <h1 className="mt-4 font-display text-3xl leading-tight font-bold tracking-[-0.025em] [overflow-wrap:anywhere] sm:text-4xl">
+          {form.title}
+        </h1>
+        {form.description && (
+          <p className="mt-2 max-w-prose text-[15px] leading-relaxed whitespace-pre-line text-muted-foreground [overflow-wrap:anywhere]">
+            {form.description}
+          </p>
+        )}
+        <div className="mt-5 flex flex-wrap gap-x-5 gap-y-2 text-sm text-muted-foreground">
+          <span className="inline-flex items-center gap-2">
+            <ListChecks aria-hidden className="size-4 text-primary" />
+            {fields.length} {fields.length === 1 ? "question" : "questions"}
+          </span>
+          <span className="inline-flex items-center gap-2">
+            <Clock3 aria-hidden className="size-4" />
+            {status.detail}
+          </span>
+        </div>
+      </header>
 
-      <div className="relative mx-auto flex w-full max-w-7xl flex-col gap-6">
-        <section className="flex flex-col gap-6">
-          <GlareCard
-            containerClassName="w-full [aspect-ratio:auto]"
-            className="relative flex h-full flex-col justify-between gap-8 bg-card/75 p-6 md:p-8"
-          >
-            <div className="absolute inset-0 bg-[linear-gradient(135deg,rgba(255,255,255,0.04),transparent_35%),radial-gradient(circle_at_top_right,rgba(255,255,255,0.06),transparent_24%)]" />
-
-            <div className="relative space-y-6">
-              <div className="flex items-center gap-2">
-                <Badge
-                  variant="outline"
-                  className="rounded-full border-border/60 bg-background/60 px-3 py-1 text-[11px] uppercase tracking-[0.18em] text-muted-foreground"
-                >
-                  Public form
-                </Badge>
-                <Badge
-                  variant="secondary"
-                  className="rounded-full px-3 py-1 text-[11px] uppercase tracking-[0.18em]"
-                >
-                  {fieldCount} fields
-                </Badge>
-              </div>
-
-              <div className="space-y-3">
-                <h1 className="text-3xl font-semibold tracking-tight text-balance md:text-4xl">
-                  {form.title}
-                </h1>
-                {form.description ? (
-                  <p className="max-w-xl text-sm leading-6 text-muted-foreground md:text-base">
-                    {form.description}
-                  </p>
-                ) : (
-                  <p className="max-w-xl text-sm leading-6 text-muted-foreground md:text-base">
-                    This form is ready to collect responses through its public link.
-                  </p>
-                )}
-              </div>
-
-              <div className="grid gap-3 sm:grid-cols-3">
-                <div className="rounded-2xl border border-border/70 bg-background/40 p-4">
-                  <div className="flex items-center gap-2 text-xs uppercase tracking-[0.16em] text-muted-foreground">
-                    <CheckCircle2 className="size-3.5" />
-                    Status
-                  </div>
-                  <p className="mt-2 text-sm font-medium">Publicly shareable</p>
-                </div>
-                <div className="rounded-2xl border border-border/70 bg-background/40 p-4">
-                  <div className="flex items-center gap-2 text-xs uppercase tracking-[0.16em] text-muted-foreground">
-                    <Clock3 className="size-3.5" />
-                    Required
-                  </div>
-                  <p className="mt-2 text-sm font-medium">
-                    {requiredCount} question{requiredCount === 1 ? "" : "s"}
-                  </p>
-                </div>
-                <div className="rounded-2xl border border-border/70 bg-background/40 p-4">
-                  <div className="flex items-center gap-2 text-xs uppercase tracking-[0.16em] text-muted-foreground">
-                    <ShieldCheck className="size-3.5" />
-                    Submission
-                  </div>
-                  <p className="mt-2 text-sm font-medium">Encrypted transport</p>
-                </div>
-              </div>
-            </div>
-
-            <div className="relative flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
-              <span className="inline-flex items-center gap-2 rounded-full border border-border/70 bg-background/50 px-3 py-1.5">
-                <Sparkles className="size-3.5" />
-                Built with ChaiForms
-              </span>
-              <span className="rounded-full border border-border/70 bg-background/50 px-3 py-1.5">
-                {formId}
-              </span>
-            </div>
-          </GlareCard>
-
-          <GlareCard
-            containerClassName="w-full [aspect-ratio:auto]"
-            className={cn(
-              "h-full bg-card/80 transition-all duration-200",
-              submitted && "ring-2 ring-primary/30",
-            )}
-          >
-            <div className="border-b border-border/60 px-6 pb-6 pt-6 md:px-8">
-              <div className="flex items-start justify-between gap-4">
-                <div>
-                  <h2 className="text-xl font-semibold md:text-2xl">
-                    {submitted ? "Response received" : "Submit your response"}
-                  </h2>
-                  <p className="mt-1 text-sm leading-6 text-muted-foreground">
-                    {submitted
-                      ? "Your response has been recorded. You can close this page or submit again after editing your answers."
-                      : "Fill in the fields below and submit when you are ready."}
-                  </p>
-                </div>
-                <Badge
-                  variant={submitted ? "default" : "outline"}
-                  className="rounded-full px-3 py-1"
-                >
-                  {submitted ? "Saved" : "Live"}
-                </Badge>
-              </div>
-            </div>
-
-            <div className="p-6 md:p-8">
+      <section
+        aria-labelledby="response-title"
+        className="rounded-2xl border border-border bg-card"
+      >
+        {submitted || closed || !fields.length ? (
+          <div role="status" className="p-6 sm:p-8">
+            <div className="mb-4 grid size-11 place-items-center rounded-xl bg-secondary text-primary">
               {submitted ? (
-                <div className="flex flex-col items-start gap-4 rounded-2xl border border-primary/15 bg-primary/5 p-6">
-                  <div className="flex size-12 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-sm">
-                    <CheckCircle2 className="size-5" />
-                  </div>
-                  <div className="space-y-1">
-                    <h3 className="text-lg font-semibold">Thanks for sharing your response.</h3>
-                    <p className="text-sm text-muted-foreground">
-                      The submission was sent successfully and is now available in the dashboard.
-                    </p>
-                  </div>
-                  <Button
-                    variant="outline"
-                    onClick={() => {
-                      setSubmitted(false);
-                      setValues(initialValues);
-                      setSubmissionError(null);
-                    }}
-                  >
-                    Submit another response
-                  </Button>
-                </div>
-              ) : isFormClosed ? (
-                <div className="flex flex-col items-start gap-4 rounded-2xl border border-destructive/20 bg-destructive/5 p-6">
-                  <div className="flex size-12 items-center justify-center rounded-full border border-destructive/20 bg-destructive/10 text-destructive">
-                    <ShieldCheck className="size-5" />
-                  </div>
-                  <div className="space-y-1">
-                    <h3 className="text-lg font-semibold">
-                      Sorry, this form is not accepting responses.
-                    </h3>
-                    <p className="text-sm text-muted-foreground">
-                      Time for filling is up. The form is closed.
-                    </p>
-                    <p className="text-sm text-muted-foreground">Closed at {expiryLabel}.</p>
-                  </div>
-                </div>
+                <Check aria-hidden />
+              ) : closed ? (
+                <LockKeyhole aria-hidden />
               ) : (
-                <form onSubmit={handleSubmit} className="space-y-5">
-                  {sortedFields.map((field) => {
-                    const key = field.id;
-                    const value = values[key];
-
-                    const isNameField =
-                      field.fieldKey === "name" || field.fieldLabel?.toLowerCase() === "name";
-
-                    return (
-                      <div
-                        key={key}
-                        className="rounded-2xl border border-border/70 bg-background/40 p-4 transition-all duration-200 hover:border-primary/30"
-                      >
-                        <div className="mb-3 flex items-center justify-between gap-3">
-                          <Label className="text-sm font-medium leading-none">
-                            {field.fieldLabel}
-                          </Label>
-                          {field.isRequired ? (
-                            <Badge
-                              variant="outline"
-                              className="rounded-full px-2 py-0.5 text-[10px] uppercase tracking-[0.14em]"
-                            >
-                              Required
-                            </Badge>
-                          ) : null}
-                        </div>
-
-                        {field.description ? (
-                          <p className="mb-3 text-sm leading-6 text-muted-foreground">
-                            {field.description}
-                          </p>
-                        ) : null}
-
-                        {isNameField ? (
-                          <Input
-                            type="text"
-                            value={typeof value === "boolean" ? "" : (value ?? "")}
-                            onChange={(e) => handleChange(key, e.target.value)}
-                            required={Boolean(field.isRequired)}
-                            className="h-9 rounded-lg border-border/60 bg-background/80"
-                          />
-                        ) : field.type === "YES_NO" ? (
-                          <div className="flex items-center gap-3 rounded-xl border border-border/70 bg-card px-4 py-3">
-                            <Checkbox
-                              checked={Boolean(value)}
-                              onCheckedChange={(v) => handleChange(key, Boolean(v))}
-                            />
-                            <div className="text-sm text-muted-foreground">
-                              {value ? "Yes" : "No"}
-                            </div>
-                          </div>
-                        ) : field.type === "PASSWORD" ? (
-                          <Input
-                            type="password"
-                            value={typeof value === "boolean" ? "" : (value ?? "")}
-                            onChange={(e) => handleChange(key, e.target.value)}
-                            required={Boolean(field.isRequired)}
-                            className="h-11 rounded-xl border-border/70 bg-background/80"
-                          />
-                        ) : field.type === "DATE" ? (
-                          <Input
-                            type="date"
-                            value={typeof value === "boolean" ? "" : (value ?? "")}
-                            onChange={(e) => handleChange(key, e.target.value)}
-                            required={Boolean(field.isRequired)}
-                            className="h-11 rounded-xl border-border/70 bg-background/80"
-                          />
-                        ) : field.type === "EMAIL" ? (
-                          <Input
-                            type="email"
-                            value={typeof value === "boolean" ? "" : (value ?? "")}
-                            onChange={(e) => handleChange(key, e.target.value)}
-                            required={Boolean(field.isRequired)}
-                            className="h-11 rounded-xl border-border/70 bg-background/80"
-                          />
-                        ) : field.type === "NUMBER" ? (
-                          <Input
-                            type="number"
-                            value={typeof value === "boolean" ? "" : (value ?? "")}
-                            onChange={(e) => handleChange(key, e.target.value)}
-                            required={Boolean(field.isRequired)}
-                            className="h-11 rounded-xl border-border/70 bg-background/80"
-                          />
-                        ) : field.type === "TEXT" && field.description ? (
-                          <Textarea
-                            value={typeof value === "boolean" ? "" : (value ?? "")}
-                            onChange={(e) => handleChange(key, e.target.value)}
-                            required={Boolean(field.isRequired)}
-                            className="min-h-28 rounded-xl border-border/70 bg-background/80"
-                          />
-                        ) : (
-                          <Input
-                            type="text"
-                            value={typeof value === "boolean" ? "" : (value ?? "")}
-                            onChange={(e) => handleChange(key, e.target.value)}
-                            required={Boolean(field.isRequired)}
-                            className="h-11 rounded-xl border-border/70 bg-background/80"
-                          />
-                        )}
-                      </div>
-                    );
-                  })}
-
-                  <div className="flex flex-col gap-3 border-t border-border/60 pt-2 sm:flex-row sm:items-center sm:justify-between">
-                    <div className="space-y-1 text-sm text-muted-foreground">
-                      <p>Fields marked as required must be completed before submission.</p>
-                      {submissionError ? (
-                        <p className="text-destructive">{submissionError}</p>
-                      ) : null}
-                    </div>
-                    <Button
-                      type="submit"
-                      disabled={submitStatus === "pending"}
-                      className="h-11 rounded-xl px-5"
-                    >
-                      {submitStatus === "pending" ? "Submitting…" : "Submit response"}
-                    </Button>
-                  </div>
-                </form>
+                <FileText aria-hidden />
               )}
             </div>
-          </GlareCard>
-        </section>
+            <h2 id="response-title" className="font-display text-2xl font-bold">
+              {submitted
+                ? "Response received"
+                : closed
+                  ? "This form is closed"
+                  : "No questions yet"}
+            </h2>
+            <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+              {submitted
+                ? "Thanks for sharing your answers."
+                : closed
+                  ? "The deadline has passed. This form has stopped accepting responses."
+                  : "Check back after the form owner adds a question."}
+            </p>
+            {submitted && !closed && (
+              <Button variant="outline" className="mt-5" onClick={() => setSubmitted(false)}>
+                Submit another response
+              </Button>
+            )}
+          </div>
+        ) : (
+          <form onSubmit={handleSubmit}>
+            <div className="flex items-center gap-3 border-b border-border px-5 py-5 sm:px-8">
+              <span className="grid size-9 place-items-center rounded-lg bg-primary/10 text-primary">
+                <FileText aria-hidden className="size-4" />
+              </span>
+              <h2 id="response-title" className="font-display text-xl font-bold tracking-tight">
+                Your response
+              </h2>
+            </div>
+            <div className="divide-y divide-border/75 px-5 sm:px-8">
+              {sortedFields.map((field) => (
+                <div key={field.id} className="py-5 sm:py-6">
+                  <ResponseField
+                    field={field}
+                    value={values[field.id]}
+                    onChange={(value) => {
+                      setMessage("");
+                      setValues((previous) => ({ ...previous, [field.id]: value }));
+                    }}
+                  />
+                </div>
+              ))}
+            </div>
+            <div className="flex flex-wrap items-center justify-end gap-4 rounded-b-2xl border-t border-border bg-secondary/35 px-5 py-4 sm:px-8">
+              {message && (
+                <p role="alert" className="min-w-0 flex-1 text-sm text-destructive">
+                  {message}
+                </p>
+              )}
+              <Button
+                type="submit"
+                disabled={submitStatus === "pending"}
+                className="w-full sm:w-auto"
+              >
+                {submitStatus === "pending" ? "Submitting…" : "Submit response"}{" "}
+                <ArrowRight aria-hidden />
+              </Button>
+            </div>
+          </form>
+        )}
+      </section>
+    </>
+  );
+}
+
+export default function PublicFormPage() {
+  const { form_id: id } = useParams<{ form_id: string }>();
+  const { form, fields, isLoading, error } = useGetFormById(id);
+
+  return (
+    <div className="min-h-svh bg-background">
+      <div className="border-b border-border bg-sidebar">
+        <div className="mx-auto flex max-w-3xl items-center px-4 py-4 sm:px-8">
+          <Link
+            href="/"
+            className="rounded-sm font-display text-xl font-bold tracking-tight focus-visible:outline-2 focus-visible:outline-ring"
+          >
+            ChaiForms
+          </Link>
+        </div>
       </div>
-    </main>
+      <main className="mx-auto w-full max-w-3xl px-4 pt-7 pb-14 sm:px-8 sm:pt-10">
+        {isLoading ? (
+          <div aria-label="Loading form" aria-busy="true" className="space-y-5">
+            <Skeleton className="h-6 w-16" />
+            <Skeleton className="h-10 w-3/4" />
+            <Skeleton className="h-80 rounded-2xl" />
+          </div>
+        ) : error || !form ? (
+          <section className="rounded-2xl border border-border bg-card p-6">
+            <h1 className="font-display text-2xl font-bold">
+              {error ? "Couldn’t load this form" : "Form not found"}
+            </h1>
+            <p className="mt-2 text-sm text-muted-foreground">
+              {error?.message || "Check the link with the person who shared it."}
+            </p>
+          </section>
+        ) : (
+          <FormResponse key={form.id} form={form} fields={fields ?? []} />
+        )}
+      </main>
+    </div>
   );
 }

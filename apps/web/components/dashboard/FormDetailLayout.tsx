@@ -3,7 +3,7 @@
 import React from "react";
 import Link from "next/link";
 import { format } from "date-fns";
-import { ExternalLink } from "lucide-react";
+import { Clock3, ExternalLink, Inbox, ListChecks } from "lucide-react";
 
 import DashboardShell from "~/components/dashboard/DashboardShell";
 import PageHeader from "~/components/dashboard/PageHeader";
@@ -72,7 +72,12 @@ export function FormDetailLayout({
   const publicUrl = `${origin}${publicFormPath(form.id)}`;
 
   const tabs: { id: Section; label: string; href: string; count?: number }[] = [
-    { id: "questions", label: "Questions", href: `/dashboard/forms/${form.id}`, count: fields?.length },
+    {
+      id: "questions",
+      label: "Questions",
+      href: `/dashboard/forms/${form.id}`,
+      count: fields?.length,
+    },
     {
       id: "responses",
       label: "Responses",
@@ -85,8 +90,10 @@ export function FormDetailLayout({
     <DashboardShell>
       <PageHeader
         back={back}
-        title={form.title}
-        subtitle={form.description || undefined}
+        title={<span className="[overflow-wrap:anywhere]">{form.title}</span>}
+        subtitle={
+          form.description && <p className="[overflow-wrap:anywhere]">{form.description}</p>
+        }
         right={
           <Button variant="outline" asChild>
             <a href={publicFormPath(form.id)} target="_blank" rel="noreferrer">
@@ -97,16 +104,19 @@ export function FormDetailLayout({
         }
       />
 
-      <div className="-mt-3 mb-8 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+      <div className="-mt-3 mb-6 flex flex-col gap-4 rounded-2xl border border-border bg-card p-4 xl:flex-row xl:items-center xl:justify-between">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-muted-foreground">
           <FormStatusPill status={status} />
-          <span className="tabular-nums">{status.detail}</span>
+          <span className="inline-flex items-center gap-2 tabular-nums">
+            <Clock3 aria-hidden className="size-4" />
+            {status.detail}
+          </span>
           {form.createdAt ? (
             <span>Created {format(new Date(form.createdAt), "d MMM yyyy")}</span>
           ) : null}
         </div>
 
-        <div className="flex min-w-0 items-center gap-2 rounded-xl border border-border bg-card py-1 pr-1 pl-3 lg:w-[26rem]">
+        <div className="flex min-w-0 items-center gap-2 rounded-xl border border-border bg-background py-1 pr-1 pl-3 xl:w-80 xl:shrink-0">
           <span className="sr-only">Public link: </span>
           <span className="min-w-0 flex-1 truncate text-sm text-muted-foreground" title={publicUrl}>
             {publicUrl || publicFormPath(form.id)}
@@ -115,19 +125,27 @@ export function FormDetailLayout({
         </div>
       </div>
 
-      <nav aria-label="Form sections" className="mb-8 flex gap-6 border-b border-border">
+      <nav
+        aria-label="Form sections"
+        className="mb-6 inline-flex max-w-full gap-1 rounded-xl border border-border bg-card p-1"
+      >
         {tabs.map((tab) => (
           <Link
             key={tab.id}
             href={tab.href}
             aria-current={active === tab.id ? "page" : undefined}
             className={cn(
-              "-mb-px flex items-center gap-2 border-b-2 px-0.5 pb-3 text-[15px] outline-none transition-colors focus-visible:text-foreground focus-visible:underline",
+              "flex items-center gap-2 rounded-lg px-3 py-2 text-sm outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",
               active === tab.id
-                ? "border-primary font-medium text-foreground"
-                : "border-transparent text-muted-foreground hover:text-foreground",
+                ? "bg-secondary font-medium text-foreground"
+                : "text-muted-foreground hover:text-foreground",
             )}
           >
+            {tab.id === "questions" ? (
+              <ListChecks aria-hidden className="hidden size-4 sm:block" />
+            ) : (
+              <Inbox aria-hidden className="hidden size-4 sm:block" />
+            )}
             {tab.label}
             {typeof tab.count === "number" ? (
               <span className="rounded-full bg-secondary px-2 py-0.5 text-xs text-muted-foreground tabular-nums">

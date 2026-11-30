@@ -4,7 +4,6 @@ import { useMemo, useState } from "react";
 import { format } from "date-fns";
 import { Inbox, Search } from "lucide-react";
 
-import EmptyState from "~/components/dashboard/EmptyState";
 import { Input } from "~/components/ui/input";
 import { Skeleton } from "~/components/ui/skeleton";
 import {
@@ -92,100 +91,132 @@ export function ResponsesTable({
     );
   }
 
-  if (columns.length === 0) {
-    return (
-      <EmptyState
-        icon={<Inbox />}
-        title="No questions yet"
-        description="Add questions to this form first. Each question becomes a column here."
-      />
-    );
-  }
-
-  if (rows.length === 0) {
-    return (
-      <EmptyState
-        icon={<Inbox />}
-        title="No responses yet"
-        description="Share the form's public link. Each answer people send appears here as a row. Reload the page to check for new ones."
-      />
-    );
-  }
-
   return (
-    <div>
-      <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="relative w-full sm:w-80">
-          <Search
-            aria-hidden
-            className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
-          />
-          <Input
-            type="search"
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-            placeholder="Search answers"
-            aria-label="Search answers"
-            className="pl-9"
-          />
+    <section
+      aria-label="Form responses"
+      className="@container overflow-hidden rounded-2xl border border-border bg-card"
+    >
+      <header className="flex flex-col gap-4 border-b border-border p-4 @min-[36rem]:flex-row @min-[36rem]:items-center @min-[36rem]:justify-between sm:px-5">
+        <div className="flex items-center gap-3">
+          <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
+            <Inbox aria-hidden className="size-5" />
+          </span>
+          <div>
+            <h2 className="font-display text-xl font-bold tracking-tight">Response inbox</h2>
+            <p className="text-xs text-muted-foreground tabular-nums" aria-live="polite">
+              {query
+                ? `${visible.length} of ${rows.length} match`
+                : `${rows.length} ${rows.length === 1 ? "response" : "responses"}${rows.length ? " · Newest first" : ""}`}
+            </p>
+          </div>
         </div>
-        <p className="text-sm text-muted-foreground tabular-nums" aria-live="polite">
-          {query
-            ? `${visible.length} of ${rows.length} responses match`
-            : `${rows.length} ${rows.length === 1 ? "response" : "responses"}, newest first`}
-        </p>
-      </div>
+        {rows.length > 0 && columns.length > 0 && (
+          <div className="relative @min-[36rem]:w-60">
+            <Search
+              aria-hidden
+              className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+            />
+            <Input
+              type="search"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              placeholder="Search answers"
+              aria-label="Search answers"
+              className="rounded-lg pl-9 dark:bg-background"
+            />
+          </div>
+        )}
+      </header>
 
-      <div className="overflow-hidden rounded-2xl border border-border bg-card">
-        <Table>
-          <TableHeader>
-            <TableRow className="hover:bg-transparent">
-              <TableHead className="w-14 pl-5 text-muted-foreground">#</TableHead>
-              <TableHead className="w-44 text-muted-foreground">Sent</TableHead>
-              {columns.map((column) => (
-                <TableHead key={column.id} className="min-w-40 text-muted-foreground">
-                  {column.fieldLabel}
-                  {column.isRequired ? (
-                    <span className="sr-only"> (required)</span>
-                  ) : null}
-                </TableHead>
-              ))}
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {visible.length === 0 ? (
-              <TableRow className="hover:bg-transparent">
-                <TableCell
-                  colSpan={columns.length + 2}
-                  className="py-10 text-center text-sm text-muted-foreground"
-                >
-                  No answers contain &ldquo;{search.trim()}&rdquo;.
-                </TableCell>
-              </TableRow>
-            ) : (
-              visible.map((row) => (
-                <TableRow key={row.id}>
-                  <TableCell className="pl-5 text-muted-foreground tabular-nums">
-                    {row.number}
-                  </TableCell>
-                  <TableCell className="whitespace-nowrap text-muted-foreground tabular-nums">
-                    {row.submittedAt ? format(new Date(row.submittedAt), "d MMM, h:mm a") : "–"}
-                  </TableCell>
-                  {columns.map((column) => {
-                    const value = formatValue(row.values.get(column.id));
-                    return (
-                      <TableCell key={column.id} className="max-w-80 whitespace-normal break-words">
-                        {value ?? <span className="text-muted-foreground">No answer</span>}
-                      </TableCell>
-                    );
-                  })}
+      {!columns.length || !rows.length || !visible.length ? (
+        <div className="px-6 py-12 text-center">
+          <h3 className="font-display text-lg font-bold">
+            {!columns.length
+              ? "No questions yet"
+              : !rows.length
+                ? "No responses yet"
+                : "No matching responses"}
+          </h3>
+          <p className="mx-auto mt-1 max-w-sm text-sm leading-relaxed text-muted-foreground [overflow-wrap:anywhere]">
+            {!columns.length
+              ? "Add a question to start collecting answers."
+              : !rows.length
+                ? "Share the public link to start collecting responses here."
+                : `No answers contain “${search.trim()}”.`}
+          </p>
+        </div>
+      ) : (
+        <>
+          <div className="hidden @min-[36rem]:block">
+            <Table aria-label="Submitted answers">
+              <TableHeader className="bg-secondary/50">
+                <TableRow className="hover:bg-transparent">
+                  <TableHead className="w-16 pl-5">
+                    <span aria-label="Response number">#</span>
+                  </TableHead>
+                  <TableHead className="min-w-36">Sent</TableHead>
+                  {columns.map((column) => (
+                    <TableHead
+                      key={column.id}
+                      className="min-w-40 max-w-80 py-3 whitespace-normal [overflow-wrap:anywhere]"
+                    >
+                      {column.fieldLabel}
+                      {column.isRequired && <span className="sr-only"> (required)</span>}
+                    </TableHead>
+                  ))}
                 </TableRow>
-              ))
-            )}
-          </TableBody>
-        </Table>
-      </div>
-    </div>
+              </TableHeader>
+              <TableBody>
+                {visible.map((row) => (
+                  <TableRow key={row.id}>
+                    <TableCell className="py-4 pl-5 font-mono text-xs text-primary">
+                      {row.number}
+                    </TableCell>
+                    <TableCell className="text-muted-foreground">
+                      {row.submittedAt ? format(new Date(row.submittedAt), "d MMM, h:mm a") : "–"}
+                    </TableCell>
+                    {columns.map((column) => (
+                      <TableCell
+                        key={column.id}
+                        className="max-w-80 whitespace-pre-wrap [overflow-wrap:anywhere]"
+                      >
+                        {formatValue(row.values.get(column.id)) ?? (
+                          <span className="text-muted-foreground">No answer</span>
+                        )}
+                      </TableCell>
+                    ))}
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
+          <ul className="space-y-3 bg-background/50 p-3 @min-[36rem]:hidden">
+            {visible.map((row) => (
+              <li key={row.id} className="rounded-xl border border-border bg-card p-4">
+                <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-border pb-3">
+                  <h3 className="font-display font-bold">Response #{row.number}</h3>
+                  {row.submittedAt && (
+                    <time dateTime={row.submittedAt} className="text-xs text-muted-foreground">
+                      {format(new Date(row.submittedAt), "d MMM, h:mm a")}
+                    </time>
+                  )}
+                </div>
+                <dl className="mt-3 space-y-3 [overflow-wrap:anywhere]">
+                  {columns.map((column) => (
+                    <div key={column.id}>
+                      <dt className="text-xs text-muted-foreground">{column.fieldLabel}</dt>
+                      <dd className="mt-0.5 text-sm whitespace-pre-wrap">
+                        {formatValue(row.values.get(column.id)) ?? "No answer"}
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </section>
   );
 }
 
