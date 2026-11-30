@@ -6,6 +6,7 @@
     "start": "node dist/index.js",
     "dev": "dotenv -- tsx watch ./src/index.ts",
     "build": "tsup",
+    "vercel-build": "pnpm --filter @repo/database run migrate:deploy && pnpm run build",
     "lint": "eslint src/*"
   },
   "devDependencies": {
