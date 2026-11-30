@@ -10,6 +10,8 @@ import {
   generateUserTokenPayload,
   type SignInWithEmailAndPasswordInputType,
   signInWithEmailAndPasswordInput,
+  type UpdateResponsesRefreshInputType,
+  updateResponsesRefreshInput,
 } from "./model";
 import { env } from "../env";
 import { googleOAuth2Client } from "../clients/google-oauth";
@@ -52,11 +54,29 @@ class UserService {
         email: usersTable.email,
         fullName: usersTable.fullName,
         profileImageUrl: usersTable.profileImageUrl,
+        responsesRefreshSeconds: usersTable.responsesRefreshSeconds,
       })
       .from(usersTable)
       .where(eq(usersTable.id, id));
     if (!user || user.length === 0) throw new Error("User not found");
     return user[0]!;
+  }
+
+  public async updateResponsesRefreshSeconds(payload: UpdateResponsesRefreshInputType) {
+    const { userId, seconds } = await updateResponsesRefreshInput.parseAsync(payload);
+
+    const result = await db
+      .update(usersTable)
+      .set({ responsesRefreshSeconds: seconds })
+      .where(eq(usersTable.id, userId))
+      .returning({
+        id: usersTable.id,
+        responsesRefreshSeconds: usersTable.responsesRefreshSeconds,
+      });
+
+    if (!result || result.length === 0 || !result[0]?.id) throw new Error("User not found");
+
+    return { responsesRefreshSeconds: result[0].responsesRefreshSeconds };
   }
 
   public async createUserWithEmailAndPassword(payload: CreateUserWithEmailAndPasswordInputType) {

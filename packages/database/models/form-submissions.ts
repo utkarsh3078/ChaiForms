@@ -28,6 +28,10 @@ export const formSubmissionTable = pgTable("form_submissions", {
   //We should use array of objects
   values: json("values").$type<FormSubmissionValuesRow>().notNull(),
 
+  // Who sent the response. Nullable so responses collected before these columns existed stay valid.
+  respondentName: varchar("respondent_name", { length: 120 }),
+  respondentEmail: varchar("respondent_email", { length: 255 }),
+
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").$onUpdate(() => new Date()),
 });

@@ -17,6 +17,8 @@ import {
   signOutUserOutputModel,
   getLoggedInUserInfoInput,
   getLoggedInUserInfoOutput,
+  updateResponsesRefreshIntervalInput,
+  updateResponsesRefreshIntervalOutput,
 } from "./model";
 
 const TAGS = ["Authentication"];
@@ -98,14 +100,32 @@ export const authRouter = router({
     .input(getLoggedInUserInfoInput)
     .output(getLoggedInUserInfoOutput)
     .query(async ({ ctx }) => {
-      const { id, email, fullName, profileImageUrl } = await userService.getUserInfoById(
-        ctx.user.id,
-      );
+      const { id, email, fullName, profileImageUrl, responsesRefreshSeconds } =
+        await userService.getUserInfoById(ctx.user.id);
       return {
         id,
         email,
         fullName,
         profileImageUrl,
+        responsesRefreshSeconds,
       };
+    }),
+
+  updateResponsesRefreshInterval: authenticatedProcedure
+    .meta({
+      openapi: {
+        method: "POST",
+        path: getPath("/updateResponsesRefreshInterval"),
+        tags: TAGS,
+        protect: true,
+      },
+    })
+    .input(updateResponsesRefreshIntervalInput)
+    .output(updateResponsesRefreshIntervalOutput)
+    .mutation(async ({ input, ctx }) => {
+      return userService.updateResponsesRefreshSeconds({
+        userId: ctx.user.id,
+        seconds: input.seconds,
+      });
     }),
 });

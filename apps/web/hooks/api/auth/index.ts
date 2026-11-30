@@ -113,3 +113,46 @@ export const useUser = () => {
     status,
   };
 };
+
+/** Saves how often the response inbox checks for new responses (0 = off). */
+export const useUpdateResponsesRefreshInterval = () => {
+  const utils = trpc.useUtils();
+  const {
+    mutateAsync: updateResponsesRefreshIntervalAsync,
+    mutate: updateResponsesRefreshInterval,
+    error,
+    isError,
+    isIdle,
+    isSuccess,
+    status,
+  } = trpc.auth.updateResponsesRefreshInterval.useMutation({
+    // Show the new choice straight away; roll back if saving fails.
+    onMutate: async ({ seconds }) => {
+      await utils.auth.getLoggedInUserInfo.cancel();
+      const previous = utils.auth.getLoggedInUserInfo.getData();
+      if (previous) {
+        utils.auth.getLoggedInUserInfo.setData(undefined, {
+          ...previous,
+          responsesRefreshSeconds: seconds,
+        });
+      }
+      return { previous };
+    },
+    onError: (_error, _variables, context) => {
+      if (context?.previous) utils.auth.getLoggedInUserInfo.setData(undefined, context.previous);
+    },
+    onSettled: async () => {
+      await utils.auth.getLoggedInUserInfo.invalidate();
+    },
+  });
+
+  return {
+    updateResponsesRefreshIntervalAsync,
+    updateResponsesRefreshInterval,
+    error,
+    isError,
+    isIdle,
+    isSuccess,
+    status,
+  };
+};

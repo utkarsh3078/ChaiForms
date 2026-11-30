@@ -45,3 +45,22 @@ export const getAuthenticationMethodOutputSchema = z.object({
 export type GetAuthenticationMethodOutputSchema = z.infer<
   typeof getAuthenticationMethodOutputSchema
 >;
+
+// Response inbox auto-refresh. 0 means auto-refresh is off.
+export const RESPONSES_REFRESH_SECONDS = [0, 10, 30, 60, 1800, 3600] as const;
+export const responsesRefreshSeconds = z
+  .union([
+    z.literal(0),
+    z.literal(10),
+    z.literal(30),
+    z.literal(60),
+    z.literal(1800),
+    z.literal(3600),
+  ])
+  .describe("How often the response inbox checks for new responses, in seconds (0 = off)");
+
+export const updateResponsesRefreshInput = z.object({
+  userId: z.string().uuid().describe("User whose setting is being changed"),
+  seconds: responsesRefreshSeconds,
+});
+export type UpdateResponsesRefreshInputType = z.infer<typeof updateResponsesRefreshInput>;

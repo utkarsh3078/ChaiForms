@@ -3,11 +3,20 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
-import { ArrowRight, Check, Clock3, FileText, ListChecks, LockKeyhole } from "lucide-react";
+import {
+  ArrowRight,
+  Check,
+  Clock3,
+  FileText,
+  ListChecks,
+  LockKeyhole,
+  UserRound,
+} from "lucide-react";
 
-import { ResponseField } from "~/components/ResponseField";
+import { isNameQuestion, ResponseField } from "~/components/ResponseField";
 import { FormStatusPill, getFormStatus } from "~/components/dashboard/form-status";
 import { Button } from "~/components/ui/button";
+import { Input } from "~/components/ui/input";
 import { Skeleton } from "~/components/ui/skeleton";
 import { useCreateSubmission, useGetFormById } from "~/hooks/api/form";
 
@@ -21,6 +30,8 @@ function FormResponse({
   fields: NonNullable<PublicFormData["fields"]>;
 }) {
   const [values, setValues] = useState<Record<string, string | boolean>>({});
+  const [respondentName, setRespondentName] = useState("");
+  const [respondentEmail, setRespondentEmail] = useState("");
   const [submitted, setSubmitted] = useState(false);
   const [serverClosed, setServerClosed] = useState(false);
   const [message, setMessage] = useState("");
@@ -30,6 +41,10 @@ function FormResponse({
   const status = getFormStatus(form.expiryTime, serverClosed ? Math.max(expires, now) : now);
   const closed = status.state === "closed";
   const sortedFields = fields.slice().sort((a, b) => Number(a.index) - Number(b.index));
+  // A question that just asks for the person's name is answered by "About you", so it isn't
+  // asked twice. It's hidden here and filled in from the name they typed.
+  const nameFieldIds = new Set(fields.filter(isNameQuestion).map((field) => field.id));
+  const visibleFields = sortedFields.filter((field) => !nameFieldIds.has(field.id));
 
   useEffect(() => {
     if (closed) return;
@@ -47,13 +62,21 @@ function FormResponse({
       setNow(Date.now());
       return;
     }
+    if (!respondentName.trim()) {
+      setMessage("Enter your name so the form owner knows who sent this.");
+      return;
+    }
     setMessage("");
     createSubmission(
       {
         formId: form.id,
+        respondentName: respondentName.trim(),
+        respondentEmail: respondentEmail.trim() || undefined,
         values: fields.map((field) => ({
           formFieldId: field.id,
-          value: String(values[field.id] ?? (field.type === "YES_NO" ? false : "")),
+          value: nameFieldIds.has(field.id)
+            ? respondentName.trim()
+            : String(values[field.id] ?? (field.type === "YES_NO" ? false : "")),
         })),
       },
       {
@@ -139,7 +162,68 @@ function FormResponse({
               </h2>
             </div>
             <div className="divide-y divide-border/75 px-5 sm:px-8">
-              {sortedFields.map((field) => (
+              <div role="group" aria-labelledby="about-you" className="py-5 sm:py-6">
+                <h3 id="about-you" className="flex items-center gap-2 text-sm font-semibold">
+                  <UserRound aria-hidden className="size-4 text-primary" />
+                  About you
+                </h3>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  Shown to the form owner with your answers.
+                </p>
+                <div className="mt-4 grid gap-4 sm:grid-cols-2">
+                  <div className="min-w-0">
+                    <label
+                      htmlFor="respondent-name"
+                      className="block text-sm leading-6 font-semibold"
+                    >
+                      Your name
+                      <span className="ml-2 text-xs font-normal text-muted-foreground">
+                        Required
+                      </span>
+                    </label>
+                    <Input
+                      id="respondent-name"
+                      name="name"
+                      autoComplete="name"
+                      required
+                      maxLength={120}
+                      value={respondentName}
+                      onChange={(event) => {
+                        setMessage("");
+                        setRespondentName(event.target.value);
+                      }}
+                      placeholder="Your full name"
+                      className="mt-2 h-11 rounded-lg border-input px-3.5 dark:bg-background"
+                    />
+                  </div>
+                  <div className="min-w-0">
+                    <label
+                      htmlFor="respondent-email"
+                      className="block text-sm leading-6 font-semibold"
+                    >
+                      Email
+                      <span className="ml-2 text-xs font-normal text-muted-foreground">
+                        Optional
+                      </span>
+                    </label>
+                    <Input
+                      id="respondent-email"
+                      name="email"
+                      type="email"
+                      autoComplete="email"
+                      maxLength={255}
+                      value={respondentEmail}
+                      onChange={(event) => {
+                        setMessage("");
+                        setRespondentEmail(event.target.value);
+                      }}
+                      placeholder="you@example.com"
+                      className="mt-2 h-11 rounded-lg border-input px-3.5 dark:bg-background"
+                    />
+                  </div>
+                </div>
+              </div>
+              {visibleFields.map((field) => (
                 <div key={field.id} className="py-5 sm:py-6">
                   <ResponseField
                     field={field}

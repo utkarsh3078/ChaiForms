@@ -15,11 +15,22 @@ export default function FormResponsesPage() {
     submissions,
     isLoading: isSubmissionsLoading,
     error: submissionsError,
+    isFetching: isSubmissionsFetching,
+    dataUpdatedAt,
+    errorUpdatedAt,
+    refetchSubmissions,
   } = useGetSubmissionsByFormId(formId);
 
   return (
     <FormDetailLayout formId={formId} active="responses">
       <ResponsesTable
+        key={formId}
+        refresh={{
+          isFetching: isSubmissionsFetching,
+          dataUpdatedAt,
+          errorUpdatedAt,
+          onRefresh: () => void refetchSubmissions(),
+        }}
         fields={fields}
         submissions={submissions}
         isLoading={isFieldsLoading || isSubmissionsLoading}

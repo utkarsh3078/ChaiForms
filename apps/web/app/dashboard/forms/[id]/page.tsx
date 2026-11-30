@@ -31,7 +31,7 @@ import {
   AlertDialogTitle,
 } from "~/components/ui/alert-dialog";
 import { Button } from "~/components/ui/button";
-import { ResponseField } from "~/components/ResponseField";
+import { isNameQuestion, RESPONDENT_QUESTIONS, ResponseField } from "~/components/ResponseField";
 import {
   Dialog,
   DialogContent,
@@ -302,6 +302,14 @@ export default function FormQuestionsPage() {
                             Required
                           </span>
                         ) : null}
+                        {isNameQuestion(field) ? (
+                          <span
+                            className="rounded-full border border-border px-2.5 py-1 text-muted-foreground"
+                            title="Not shown on the public form. It's filled with the name people enter under About you."
+                          >
+                            Filled from About you
+                          </span>
+                        ) : null}
                       </div>
                     </div>
                     <div className="flex shrink-0 items-start gap-1">
@@ -360,11 +368,24 @@ export default function FormQuestionsPage() {
             ) : (
               <>
                 <div className="mt-5 divide-y divide-border border-y border-border">
-                  {sortedFields.map((field) => (
-                    <div key={field.id} className="py-4">
-                      <ResponseField field={field} />
+                  <div className="py-4">
+                    <p className="text-sm font-semibold">About you</p>
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      Every form asks this first.
+                    </p>
+                    <div className="mt-3 space-y-4">
+                      {RESPONDENT_QUESTIONS.map((question) => (
+                        <ResponseField key={question.fieldKey} field={question} />
+                      ))}
                     </div>
-                  ))}
+                  </div>
+                  {sortedFields
+                    .filter((field) => !isNameQuestion(field))
+                    .map((field) => (
+                      <div key={field.id} className="py-4">
+                        <ResponseField field={field} />
+                      </div>
+                    ))}
                 </div>
                 <Button type="button" className="mt-5">
                   Submit response

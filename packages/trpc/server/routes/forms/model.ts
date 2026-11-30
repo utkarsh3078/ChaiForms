@@ -98,6 +98,16 @@ export const submissionValueModel = z.object({
 
 export const createSubmissionInputModel = z.object({
   formId: z.string().uuid(),
+  respondentName: z
+    .string()
+    .trim()
+    .min(1, "Enter your name.")
+    .max(120, "Keep your name to 120 characters.")
+    .describe("Name of the person sending the response"),
+  respondentEmail: z
+    .union([z.literal(""), z.string().trim().email("Enter a valid email address.").max(255)])
+    .optional()
+    .describe("Optional email of the person sending the response"),
   values: z.array(submissionValueModel).min(1),
 });
 
@@ -111,6 +121,8 @@ export const getSubmissionsByFormIdOutputModel = z.array(
   z.object({
     id: z.string(),
     formId: z.string(),
+    respondentName: z.string().nullable(),
+    respondentEmail: z.string().nullable(),
     values: z.array(
       z.object({
         formFieldId: z.string(),

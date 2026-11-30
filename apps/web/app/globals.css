@@ -168,3 +168,65 @@
     animation: none;
   }
 }
+
+/* Response inbox: a new response glows green, a sheen sweeps across it once, then it fades back. */
+@keyframes response-arrive-sweep {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: -100% 0;
+  }
+}
+
+@keyframes response-arrive-glow {
+  0% {
+    background-color: color-mix(in srgb, var(--color-cardamom) 0%, transparent);
+    box-shadow: inset 3px 0 0 color-mix(in srgb, var(--color-cardamom) 0%, transparent);
+  }
+  15% {
+    background-color: color-mix(in srgb, var(--color-cardamom) 22%, transparent);
+    box-shadow: inset 3px 0 0 var(--color-cardamom);
+  }
+  100% {
+    background-color: color-mix(in srgb, var(--color-cardamom) 0%, transparent);
+    box-shadow: inset 3px 0 0 color-mix(in srgb, var(--color-cardamom) 0%, transparent);
+  }
+}
+
+.animate-response-arrive {
+  background-image: linear-gradient(
+    100deg,
+    transparent 30%,
+    color-mix(in srgb, var(--color-cardamom) 38%, transparent) 50%,
+    transparent 70%
+  );
+  background-size: 250% 100%;
+  background-repeat: no-repeat;
+  background-position: -100% 0;
+  animation:
+    response-arrive-sweep 1.6s cubic-bezier(0.25, 0.8, 0.3, 1) 0.15s both,
+    response-arrive-glow 2.6s ease-out both;
+}
+
+/* Table rows can't show an inset shadow, so the green edge goes on the row's first cell. */
+@keyframes response-arrive-edge {
+  0%,
+  100% {
+    box-shadow: inset 3px 0 0 color-mix(in srgb, var(--color-cardamom) 0%, transparent);
+  }
+  15% {
+    box-shadow: inset 3px 0 0 var(--color-cardamom);
+  }
+}
+
+tr.animate-response-arrive > td:first-child {
+  animation: response-arrive-edge 2.6s ease-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-response-arrive {
+    background-image: none;
+    animation: response-arrive-glow 2.6s ease-out both;
+  }
+}

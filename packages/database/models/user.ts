@@ -1,4 +1,4 @@
-import { pgTable, uuid, varchar, timestamp, boolean, text } from "drizzle-orm/pg-core";
+import { pgTable, uuid, varchar, timestamp, boolean, text, integer } from "drizzle-orm/pg-core";
 
 export const usersTable = pgTable("users", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -9,6 +9,9 @@ export const usersTable = pgTable("users", {
   emailVerified: boolean("email_verified").default(false),
 
   profileImageUrl: text("profile_image_url"),
+
+  // How often the response inbox checks for new responses, in seconds. 0 turns auto-refresh off.
+  responsesRefreshSeconds: integer("responses_refresh_seconds").notNull().default(10),
 
   salt: text("salt"),
   password: text("password"),

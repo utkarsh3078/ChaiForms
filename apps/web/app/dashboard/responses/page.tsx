@@ -43,6 +43,10 @@ function ResponsesPageContent() {
     submissions,
     isLoading: isSubmissionsLoading,
     error: submissionsError,
+    isFetching: isSubmissionsFetching,
+    dataUpdatedAt,
+    errorUpdatedAt,
+    refetchSubmissions,
   } = useGetSubmissionsByFormId(selectedFormId);
 
   const picker =
@@ -106,6 +110,13 @@ function ResponsesPageContent() {
         />
       ) : (
         <ResponsesTable
+          key={selectedFormId}
+          refresh={{
+            isFetching: isSubmissionsFetching,
+            dataUpdatedAt,
+            errorUpdatedAt,
+            onRefresh: () => void refetchSubmissions(),
+          }}
           fields={fields}
           submissions={submissions}
           isLoading={isFieldsLoading || isSubmissionsLoading}

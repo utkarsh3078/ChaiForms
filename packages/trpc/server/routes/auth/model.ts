@@ -46,5 +46,28 @@ export const getLoggedInUserInfoOutput = z.object({
   email: z.string().describe("Email of the user"),
   fullName: z.string().describe("Name of the user"),
   profileImageUrl: z.string().describe("Profile image url of the user").optional().nullable(),
+  responsesRefreshSeconds: z
+    .number()
+    .int()
+    .describe("How often the response inbox checks for new responses, in seconds (0 = off)"),
 });
 //
+
+//Response inbox auto-refresh setting
+export const responsesRefreshSecondsModel = z
+  .union([
+    z.literal(0),
+    z.literal(10),
+    z.literal(30),
+    z.literal(60),
+    z.literal(1800),
+    z.literal(3600),
+  ])
+  .describe("Seconds between automatic checks for new responses (0 = off)");
+
+export const updateResponsesRefreshIntervalInput = z.object({
+  seconds: responsesRefreshSecondsModel,
+});
+export const updateResponsesRefreshIntervalOutput = z.object({
+  responsesRefreshSeconds: z.number().int(),
+});

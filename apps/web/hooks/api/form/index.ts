@@ -219,6 +219,9 @@ export const useGetSubmissionsByFormId = (formId: string | undefined) => {
     isFetching,
     isLoading,
     status,
+    refetch,
+    dataUpdatedAt,
+    errorUpdatedAt,
   } = trpc.form.getSubmissionsByFormId.useQuery(
     { formId: formId ?? "" },
     {
@@ -233,5 +236,9 @@ export const useGetSubmissionsByFormId = (formId: string | undefined) => {
     isFetching,
     isLoading,
     status,
+    // Automatic refreshing is scheduled by useAutoRefresh in the response inbox, using these.
+    refetchSubmissions: refetch,
+    dataUpdatedAt,
+    errorUpdatedAt,
   };
 };

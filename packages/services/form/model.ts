@@ -57,8 +57,22 @@ export const submissionValue = z.object({
   formFieldId: z.string().uuid().describe("ID of the form field"),
   value: z.string().describe("Submitted value for the field"),
 });
+export const respondentNameInput = z
+  .string()
+  .trim()
+  .min(1, "Enter your name.")
+  .max(120, "Keep your name to 120 characters.")
+  .describe("Name of the person sending the response");
+export const respondentEmailInput = z
+  .union([z.literal(""), z.string().trim().email("Enter a valid email address.").max(255)])
+  .optional()
+  .nullable()
+  .describe("Optional email of the person sending the response");
+
 export const createSubmissionInput = z.object({
   formId: z.string().uuid().describe("ID of the form being submitted"),
+  respondentName: respondentNameInput,
+  respondentEmail: respondentEmailInput,
   values: z.array(submissionValue).min(1).describe("Array of submitted field values"),
 });
 export type CreateSubmissionInputType = z.infer<typeof createSubmissionInput>;
@@ -77,6 +91,8 @@ export const getSubmissionsByFormIdOutput = z.array(
   z.object({
     id: z.string(),
     formId: z.string(),
+    respondentName: z.string().nullable(),
+    respondentEmail: z.string().nullable(),
     values: z.array(submissionRowValue),
     createdAt: z.date().nullable(),
     updatedAt: z.date().nullable(),

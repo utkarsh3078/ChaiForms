@@ -1,0 +1,1 @@
+ALTER TABLE "users" ADD COLUMN "responses_refresh_seconds" integer DEFAULT 10 NOT NULL;

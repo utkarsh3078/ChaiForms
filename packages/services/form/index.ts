@@ -252,6 +252,8 @@ class FormService {
 
     const insertObj = {
       formId: parsed.formId,
+      respondentName: parsed.respondentName,
+      respondentEmail: parsed.respondentEmail || null,
       values: parsed.values,
     };
 
@@ -273,6 +275,8 @@ class FormService {
       .select({
         id: formSubmissionTable.id,
         formId: formSubmissionTable.formId,
+        respondentName: formSubmissionTable.respondentName,
+        respondentEmail: formSubmissionTable.respondentEmail,
         values: formSubmissionTable.values,
         createdAt: formSubmissionTable.createdAt,
         updatedAt: formSubmissionTable.updatedAt,
@@ -284,6 +288,8 @@ class FormService {
     return submissions.map((submission) => ({
       id: submission.id,
       formId: submission.formId ?? formId,
+      respondentName: submission.respondentName ?? null,
+      respondentEmail: submission.respondentEmail ?? null,
       values: submission.values,
       createdAt: submission.createdAt,
       updatedAt: submission.updatedAt,

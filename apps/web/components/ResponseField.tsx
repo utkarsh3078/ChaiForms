@@ -2,6 +2,36 @@ import { useId } from "react";
 import { Input } from "~/components/ui/input";
 import { Textarea } from "~/components/ui/textarea";
 
+const NAME_LABEL = /^(your |full |your full )?name\??$/i;
+
+/**
+ * True for a form question that only asks for the respondent's name. The public form answers it
+ * from the "About you" name instead of asking twice.
+ */
+export function isNameQuestion(field: { fieldKey: string; fieldLabel: string; type: string }) {
+  return (
+    field.type === "TEXT" && (field.fieldKey === "name" || NAME_LABEL.test(field.fieldLabel.trim()))
+  );
+}
+
+/** The "About you" questions every public form asks before the form's own questions. */
+export const RESPONDENT_QUESTIONS = [
+  {
+    fieldLabel: "Your name",
+    fieldKey: "name",
+    type: "TEXT",
+    description: null,
+    isRequired: true,
+  },
+  {
+    fieldLabel: "Email",
+    fieldKey: "respondent_email",
+    type: "EMAIL",
+    description: null,
+    isRequired: false,
+  },
+] as const;
+
 type Question = {
   fieldLabel: string;
   fieldKey: string;
