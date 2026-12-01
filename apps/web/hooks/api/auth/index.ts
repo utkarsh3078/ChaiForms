@@ -60,7 +60,6 @@ export const useSignIn = () => {
 };
 
 export const useSignOut = () => {
-  const utils = trpc.useUtils();
   const {
     mutateAsync: signOutUserMutationAsync,
     error,
@@ -74,9 +73,14 @@ export const useSignOut = () => {
   // The authentication cookie is httpOnly and owned by the API origin, so only the
   // API can clear it. A route handler on the web origin sets an unrelated cookie and
   // leaves the session intact.
+  //
+  // The cache is deliberately left alone here: callers must follow a successful
+  // sign-out with a full page load (window.location), which discards every cached
+  // query (the user and their forms/responses). Resetting the user query in place
+  // instead makes the still-mounted dashboard refetch it and race the caller's
+  // navigation with its own redirect to /login.
   const signOutUserAsync = async () => {
     await signOutUserMutationAsync(undefined);
-    await utils.auth.getLoggedInUserInfo.reset();
   };
 
   const signOutUser = () => {

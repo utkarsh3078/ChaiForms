@@ -68,8 +68,9 @@ inputs use `z.coerce.date()`.
 `JWT_SECRET`; passwords are salted with `randomBytes(16)` and hashed with HMAC-SHA256. Cookie
 helpers are in `packages/trpc/server/utils/cookie.ts` — `secure`/`sameSite: "none"` only in
 production, which is what makes cross-origin web→api auth work on Vercel. The tRPC clients set
-`credentials: "include"`. Sign-out is done by the Next.js route handler
-`apps/web/app/api/logout/route.ts` (same-origin cookie clear), not by the tRPC procedure.
+`credentials: "include"`. Sign-out calls the `auth.signOutUser` procedure (only the API origin
+can clear its httpOnly cookie), then does a full page load to `/` (`window.location.replace`) so
+the whole query cache is dropped — don't swap that for `router.replace` + a cache reset.
 
 **Web data access.** Components never call tRPC directly — they use the wrapper hooks in
 `apps/web/hooks/api/` (`useUser`, `useListForms`, `useCreateField`, …). Each hook renames

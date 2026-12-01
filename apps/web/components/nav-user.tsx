@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { Bell, ChevronsUpDown, CreditCard, LogOut, UserRound } from "lucide-react";
+import { toast } from "sonner";
 
 import { Avatar, AvatarFallback, AvatarImage } from "~/components/ui/avatar";
 import {
@@ -53,18 +53,21 @@ export function NavUser({
   };
 }) {
   const { isMobile } = useSidebar();
-  const router = useRouter();
   const { signOutUserAsync } = useSignOut();
 
   const handleLogout = async () => {
     try {
       await signOutUserAsync();
     } catch {
-      // Send the user to the login page even if the sign-out request failed,
-      // instead of silently leaving them on the page they clicked from.
-    } finally {
-      router.replace("/login");
+      // The cookie is still set, so the user is still signed in. Say so rather
+      // than navigating somewhere that would bounce them back to the dashboard.
+      toast.error("Couldn't sign you out. Please try again.");
+      return;
     }
+    // Full page load, not router.replace: it drops the whole in-memory query
+    // cache, so the landing page can't see the old user and redirect back to
+    // /dashboard, and the dashboard layout can't redirect to /login first.
+    window.location.replace("/");
   };
 
   return (

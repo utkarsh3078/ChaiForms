@@ -5,6 +5,7 @@ import { ThemeProvider as NextThemesProvider } from "next-themes";
 import React, { useState } from "react";
 import { Toaster } from "../components/ui/sonner";
 
+import { TRPCClientError } from "@repo/trpc/client";
 import { trpc } from "../trpc/client";
 import { createTRPCHttpBatchClientClient } from "../trpc/create-client";
 
@@ -13,6 +14,12 @@ const queryClient = new QueryClient({
     queries: {
       refetchOnMount: true,
       staleTime: Infinity,
+      // A signed-out visitor gets UNAUTHORIZED from getLoggedInUserInfo. Retrying it
+      // can never succeed and keeps auth checks (landing redirect, dashboard guard)
+      // pending for several seconds, so fail fast on it and retry everything else.
+      retry: (failureCount, error) =>
+        !(error instanceof TRPCClientError && error.data?.code === "UNAUTHORIZED") &&
+        failureCount < 3,
     },
   },
 });
