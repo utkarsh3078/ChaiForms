@@ -41,16 +41,19 @@ export const signOutUserOutputModel = z.object({
 //Input
 export const getLoggedInUserInfoInput = z.undefined();
 //Output
-export const getLoggedInUserInfoOutput = z.object({
-  id: z.string().describe("id of the user"),
-  email: z.string().describe("Email of the user"),
-  fullName: z.string().describe("Name of the user"),
-  profileImageUrl: z.string().describe("Profile image url of the user").optional().nullable(),
-  responsesRefreshSeconds: z
-    .number()
-    .int()
-    .describe("How often the response inbox checks for new responses, in seconds (0 = off)"),
-});
+export const getLoggedInUserInfoOutput = z
+  .object({
+    id: z.string().describe("id of the user"),
+    email: z.string().describe("Email of the user"),
+    fullName: z.string().describe("Name of the user"),
+    profileImageUrl: z.string().describe("Profile image url of the user").optional().nullable(),
+    responsesRefreshSeconds: z
+      .number()
+      .int()
+      .describe("How often the response inbox checks for new responses, in seconds (0 = off)"),
+  })
+  .nullable()
+  .describe("The signed-in user, or null when nobody is signed in");
 //
 
 //Response inbox auto-refresh setting

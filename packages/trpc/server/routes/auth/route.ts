@@ -89,7 +89,9 @@ export const authRouter = router({
       };
     }),
 
-  getLoggedInUserInfo: authenticatedProcedure
+  // Public on purpose: "who is signed in?" has a normal answer for anonymous visitors (null),
+  // so the landing page and the post-logout reload don't log a 401 in the browser console.
+  getLoggedInUserInfo: publicProcedure
     .meta({
       openapi: {
         method: "POST",
@@ -100,8 +102,19 @@ export const authRouter = router({
     .input(getLoggedInUserInfoInput)
     .output(getLoggedInUserInfoOutput)
     .query(async ({ ctx }) => {
+      const token = getAuthenticationCookie(ctx);
+      if (!token) return null;
+
+      let userId: string;
+      try {
+        ({ id: userId } = await userService.verifyAndDecodeUserToken(token));
+      } catch {
+        // An expired or tampered token means nobody is signed in.
+        return null;
+      }
+
       const { id, email, fullName, profileImageUrl, responsesRefreshSeconds } =
-        await userService.getUserInfoById(ctx.user.id);
+        await userService.getUserInfoById(userId);
       return {
         id,
         email,
