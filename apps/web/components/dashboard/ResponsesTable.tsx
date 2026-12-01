@@ -90,8 +90,9 @@ function RefreshBar({ refresh }: { refresh: InboxRefreshState }) {
     useUpdateResponsesRefreshInterval();
 
   // The choice is saved on the account, so it follows you across browsers and devices.
-  const savedSeconds = user?.responsesRefreshSeconds ?? 10;
-  const seconds: RefreshSeconds = isRefreshSeconds(savedSeconds) ? savedSeconds : 10;
+  // Auto-refresh is off until the user turns it on themselves.
+  const savedSeconds = user?.responsesRefreshSeconds ?? 0;
+  const seconds: RefreshSeconds = isRefreshSeconds(savedSeconds) ? savedSeconds : 0;
   const lastFetchedAt = Math.max(refresh.dataUpdatedAt, refresh.errorUpdatedAt);
 
   const dueAt = useAutoRefresh({
@@ -144,9 +145,14 @@ function RefreshBar({ refresh }: { refresh: InboxRefreshState }) {
             ? refresh.isFetching
               ? "Checking for new responses…"
               : `Next check ${dueAt ? describeWait(dueAt - now, dueAt) : "soon"}`
-            : "Auto-refresh is off"}
+            : "Auto-refresh is off."}
         </span>
         <span className="tabular-nums">Updated {updated}.</span>
+        {isOn ? null : (
+          <span className="basis-full">
+            To check for new responses automatically, choose how often in the auto-refresh menu.
+          </span>
+        )}
       </p>
 
       <div className="flex items-center gap-2">

@@ -11,7 +11,7 @@ export const usersTable = pgTable("users", {
   profileImageUrl: text("profile_image_url"),
 
   // How often the response inbox checks for new responses, in seconds. 0 turns auto-refresh off.
-  responsesRefreshSeconds: integer("responses_refresh_seconds").notNull().default(10),
+  responsesRefreshSeconds: integer("responses_refresh_seconds").notNull().default(0),
 
   salt: text("salt"),
   password: text("password"),

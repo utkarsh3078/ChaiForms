@@ -80,7 +80,10 @@ export const useSignOut = () => {
   // instead makes the still-mounted dashboard refetch it and race the caller's
   // navigation with its own redirect to /login.
   const signOutUserAsync = async () => {
-    await signOutUserMutationAsync(undefined);
+    // Send `{}`, not `undefined`: an undefined input makes the client POST a JSON
+    // content-type with an empty body, which the deployed API rejects with
+    // 400 "Unexpected end of JSON input" — so the cookie was never cleared.
+    await signOutUserMutationAsync({});
   };
 
   const signOutUser = () => {
