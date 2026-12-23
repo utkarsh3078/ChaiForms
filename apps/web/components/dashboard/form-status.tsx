@@ -54,22 +54,22 @@ export function getFormStatus(expiryTime: string, now: number): FormStatus {
 }
 
 const dotColor: Record<FormState, string> = {
-  open: "bg-primary",
-  closing: "bg-saffron",
+  open: "bg-[#238553]",
+  closing: "bg-amber-500",
   closed: "bg-muted-foreground/60",
 };
 
 const textColor: Record<FormState, string> = {
-  open: "text-primary",
-  closing: "text-saffron",
-  closed: "text-muted-foreground",
+  open: "bg-[#def7e9] text-[#16633f]",
+  closing: "bg-accent text-[#835600]",
+  closed: "bg-muted text-muted-foreground",
 };
 
 export function FormStatusPill({ status, className }: { status: FormStatus; className?: string }) {
   return (
     <span
       className={cn(
-        "inline-flex shrink-0 items-center gap-1.5 rounded-full border border-border px-2.5 py-0.5 text-xs font-medium",
+        "inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium",
         textColor[status.state],
         className,
       )}

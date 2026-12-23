@@ -1,18 +1,27 @@
-import { LayoutTemplate } from "lucide-react";
-import DashboardShell from "~/components/dashboard/DashboardShell";
+import { TemplateGallery } from "~/components/TemplateGallery";
 import PageHeader from "~/components/dashboard/PageHeader";
-import NotBuiltYet from "~/components/dashboard/NotBuiltYet";
+import CreateFormDialog from "~/components/dashboard/CreateFormDialog";
+import { Button } from "~/components/ui/button";
+import { Plus } from "lucide-react";
 
 export default function TemplatesPage() {
   return (
-    <DashboardShell>
-      <PageHeader title="Templates" />
-      <NotBuiltYet
-        icon={<LayoutTemplate />}
-        planned="This page is meant to hold ready-made forms, such as feedback or event sign-ups, that you can copy and edit."
-        meanwhile="For now, create a form from scratch and add your own questions."
-        action={{ href: "/dashboard?create=1", label: "Create a form" }}
+    <>
+      <PageHeader
+        title="Templates"
+        subtitle="Choose a starting point. Every question can be changed before you share."
+        right={
+          <CreateFormDialog
+            trigger={
+              <Button>
+                <Plus />
+                Blank form
+              </Button>
+            }
+          />
+        }
       />
-    </DashboardShell>
+      <TemplateGallery dashboard />
+    </>
   );
 }

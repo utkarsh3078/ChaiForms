@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Bell, ChevronsUpDown, CreditCard, LogOut, UserRound } from "lucide-react";
+import { ChevronsUpDown, LogOut, UserRound } from "lucide-react";
 import { toast } from "sonner";
 
 import { Avatar, AvatarFallback, AvatarImage } from "~/components/ui/avatar";
@@ -36,7 +36,7 @@ function UserAvatar({ name, avatar }: { name: string; avatar: string }) {
   return (
     <Avatar className="size-8 rounded-lg">
       {avatar ? <AvatarImage src={avatar} alt="" /> : null}
-      <AvatarFallback className="rounded-lg bg-sidebar-accent text-xs font-medium text-sidebar-foreground">
+      <AvatarFallback className="rounded-lg border border-ink bg-grape text-xs font-medium text-sidebar-foreground">
         {getInitials(name) || "U"}
       </AvatarFallback>
     </Avatar>
@@ -109,17 +109,6 @@ export function NavUser({
                   <UserRound />
                   Account
                 </Link>
-              </DropdownMenuItem>
-              {/* Not built yet: shown so the menu matches the plan, but disabled and labelled. */}
-              <DropdownMenuItem disabled>
-                <CreditCard />
-                Billing
-                <span className="ml-auto text-xs text-muted-foreground">Soon</span>
-              </DropdownMenuItem>
-              <DropdownMenuItem disabled>
-                <Bell />
-                Notifications
-                <span className="ml-auto text-xs text-muted-foreground">Soon</span>
               </DropdownMenuItem>
             </DropdownMenuGroup>
             <DropdownMenuSeparator />

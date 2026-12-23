@@ -24,9 +24,9 @@ export function PageHeader({
           {back.label}
         </Link>
       ) : null}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+      <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
         <div className="min-w-0">
-          <h1 className="font-display text-3xl leading-tight font-bold tracking-[-0.025em] text-balance sm:text-4xl">
+          <h1 className="font-display text-3xl leading-tight font-bold tracking-[-.045em] text-balance sm:text-[40px]">
             {title}
           </h1>
           {subtitle ? (
@@ -35,7 +35,9 @@ export function PageHeader({
             </div>
           ) : null}
         </div>
-        {right ? <div className="flex shrink-0 flex-wrap items-center gap-2">{right}</div> : null}
+        {right ? (
+          <div className="flex max-w-full shrink-0 flex-wrap items-center gap-2">{right}</div>
+        ) : null}
       </div>
     </header>
   );

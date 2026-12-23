@@ -51,6 +51,12 @@ export const useListForms = () => {
   };
 };
 
+export const useAnalytics = (days: 7 | 30 | 90) =>
+  trpc.form.getAnalytics.useQuery(
+    { days },
+    { staleTime: 0, refetchInterval: 60_000, retry: 1, placeholderData: (previous) => previous },
+  );
+
 export const useCreateField = () => {
   const utils = trpc.useUtils();
   const {
@@ -64,7 +70,10 @@ export const useCreateField = () => {
     status,
   } = trpc.form.createField.useMutation({
     onSuccess: async (_data, variables) => {
-      await utils.form.getFields.invalidate({ formId: variables.formId });
+      await Promise.all([
+        utils.form.getFields.invalidate({ formId: variables.formId }),
+        utils.form.getFormById.invalidate({ formId: variables.formId }),
+      ]);
     },
   });
 
@@ -226,6 +235,7 @@ export const useGetSubmissionsByFormId = (formId: string | undefined) => {
     { formId: formId ?? "" },
     {
       enabled: Boolean(formId),
+      staleTime: 0,
     },
   );
 

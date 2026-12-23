@@ -1,4 +1,6 @@
 import { useId } from "react";
+import { Rating } from "~/components/Rating";
+import { Check, X } from "lucide-react";
 import { Input } from "~/components/ui/input";
 import { Textarea } from "~/components/ui/textarea";
 
@@ -44,14 +46,16 @@ export function ResponseField({
   field,
   value,
   onChange,
+  prominent,
 }: {
   field: Question;
+  prominent?: boolean;
   value?: string | boolean;
   onChange?: (value: string | boolean) => void;
 }) {
   const id = useId();
   const hint = field.description ? `${id}-hint` : undefined;
-  const isName = field.fieldKey === "name" || field.fieldLabel.toLowerCase() === "name";
+  const isName = isNameQuestion(field);
   const type = isName ? "TEXT" : field.type;
   const textValue = typeof value === "string" ? value : "";
   const inputTypes: Record<string, string> = {
@@ -72,12 +76,19 @@ export function ResponseField({
   return (
     <div className="min-w-0">
       <label
-        htmlFor={id}
-        className="block text-sm leading-6 font-semibold [overflow-wrap:anywhere]"
+        id={id + "-label"}
+        htmlFor={type === "RATING" || type === "YES_NO" ? undefined : id}
+        className={
+          prominent
+            ? "block font-display text-2xl font-bold leading-tight tracking-tight [overflow-wrap:anywhere] sm:text-[28px]"
+            : "block text-sm leading-6 font-semibold [overflow-wrap:anywhere]"
+        }
       >
         {field.fieldLabel}
         {field.isRequired && (
-          <span className="ml-2 text-xs font-normal text-muted-foreground">Required</span>
+          <span className="ml-2 font-sans text-xs font-normal tracking-normal text-muted-foreground">
+            Required
+          </span>
         )}
       </label>
       {field.description && (
@@ -88,27 +99,49 @@ export function ResponseField({
           {field.description}
         </p>
       )}
-      {type === "YES_NO" ? (
-        <label className="mt-2 flex min-h-11 w-fit cursor-pointer items-center gap-3 rounded-lg border border-input bg-background px-4">
-          <input
-            id={id}
-            type="checkbox"
-            aria-describedby={hint}
-            checked={Boolean(value)}
-            onChange={(event) => onChange?.(event.target.checked)}
-            readOnly={!onChange}
-            className="size-4 accent-primary focus-visible:outline-2 focus-visible:outline-offset-2"
+      {type === "RATING" ? (
+        <div className="mt-5 max-w-[460px]">
+          <Rating
+            value={Number(value ?? 0)}
+            onChange={(score) => onChange?.(String(score))}
+            required={Boolean(field.isRequired)}
+            labelId={id + "-label"}
           />
-          <span aria-hidden className="min-w-6 text-sm">
-            {value ? "Yes" : "No"}
-          </span>
-        </label>
+        </div>
+      ) : type === "YES_NO" ? (
+        <div
+          className="mt-4 flex max-w-[400px] gap-3"
+          role="radiogroup"
+          aria-labelledby={id + "-label"}
+          aria-describedby={hint}
+        >
+          {[true, false].map((answer) => {
+            const Icon = answer ? Check : X;
+            return (
+              <label key={String(answer)} className="flex-1 cursor-pointer">
+                <input
+                  type="radio"
+                  className="peer sr-only"
+                  name={id}
+                  required={Boolean(field.isRequired)}
+                  value={String(answer)}
+                  checked={value === answer}
+                  onChange={() => onChange?.(answer)}
+                />
+                <span className="flex min-h-12 items-center justify-center gap-2 rounded-xl border border-input bg-card text-sm font-medium transition hover:bg-accent peer-checked:border-ink peer-checked:bg-sun peer-checked:shadow-press peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2">
+                  <Icon className="size-4" />
+                  {answer ? "Yes" : "No"}
+                </span>
+              </label>
+            );
+          })}
+        </div>
       ) : type === "TEXT" && field.description && !isName ? (
         <Textarea
           {...sharedProps}
           placeholder="Write your answer"
           onChange={(event) => onChange?.(event.target.value)}
-          className="mt-2 min-h-24 rounded-lg border-input px-3.5 py-3 dark:bg-background"
+          className="mt-4 min-h-24 rounded-lg border-input px-3.5 py-3 dark:bg-background"
         />
       ) : (
         <Input
@@ -124,7 +157,7 @@ export function ResponseField({
                   ? "Your answer"
                   : undefined
           }
-          className="mt-2 h-11 rounded-lg border-input px-3.5 dark:bg-background dark:[color-scheme:dark]"
+          className="mt-4 h-11 rounded-lg border-input px-3.5 dark:bg-background dark:[color-scheme:dark]"
         />
       )}
     </div>

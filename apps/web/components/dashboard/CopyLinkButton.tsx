@@ -62,7 +62,7 @@ export function CopyLinkButton({
       aria-label={iconOnly ? label : undefined}
       title={iconOnly ? label : undefined}
     >
-      <Icon className={copied ? "text-primary" : undefined} />
+      <Icon className={copied ? "animate-check text-emerald-700" : undefined} />
       {iconOnly ? null : copied ? "Copied" : label}
     </Button>
   );

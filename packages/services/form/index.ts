@@ -1,4 +1,5 @@
-import { db, desc, eq, asc, and } from "@repo/database";
+import { db, desc, eq, asc, and, count, max, sql, inArray } from "@repo/database";
+import { analyticsWindow, summarizeResponses } from "./analytics";
 import { formsTable } from "@repo/database/models/form";
 import { formSubmissionTable } from "@repo/database/models/form-submissions";
 import { formsFieldsTable } from "@repo/database/models/form-field";
@@ -22,30 +23,48 @@ import {
   type CreateSubmissionInputType,
   getSubmissionsByFormIdInput,
   type GetSubmissionsByFormIdInputType,
+  getAnalyticsInput,
+  type GetAnalyticsInputType,
 } from "./model";
 import type { InferModel } from "@repo/database";
 
+function ownedForms(userId: string) {
+  return db.select({ id: formsTable.id }).from(formsTable).where(eq(formsTable.createdBy, userId));
+}
+
 class FormService {
   public async createForm(payload: CreateFormInputType) {
-    const { title, description, expiryTime, expiryDate, createdBy } =
+    const { title, description, expiryTime, expiryDate, createdBy, questions } =
       await createFormInput.parseAsync(payload);
 
-    const result = await db
-      .insert(formsTable)
-      .values({ title, description, expiryTime, expiryDate, createdBy })
-      .returning({
-        id: formsTable.id,
-      });
-
-    if (!result || result.length === 0 || !result[0]?.id) throw new Error("Failed to create form");
-
-    return {
-      id: result[0].id,
-    };
+    return db.transaction(async (tx) => {
+      const [form] = await tx
+        .insert(formsTable)
+        .values({ title, description, expiryTime, expiryDate, createdBy })
+        .returning({ id: formsTable.id });
+      if (!form) throw new Error("Failed to create form");
+      if (questions?.length) {
+        await tx.insert(formsFieldsTable).values(
+          questions.map(({ fieldDisplayText, ...question }, i) => ({
+            ...question,
+            fieldLabel: fieldDisplayText,
+            formId: form.id,
+            index: String(i + 1),
+          })),
+        );
+      }
+      return form;
+    });
   }
 
   public async createField(payload: CreateFieldInputType) {
     const parsed = await createFieldInput.parseAsync(payload);
+
+    const [ownerForm] = await db
+      .select({ id: formsTable.id })
+      .from(formsTable)
+      .where(and(eq(formsTable.id, parsed.formId), eq(formsTable.createdBy, parsed.userId)));
+    if (!ownerForm) throw new Error("Form not found");
 
     type FieldInsert = InferModel<typeof formsFieldsTable, "insert">;
 
@@ -70,7 +89,7 @@ class FormService {
   }
 
   public async getFields(payload: GetFieldsInputType) {
-    const { formId } = await getFieldsInput.parseAsync(payload);
+    const { formId, userId } = await getFieldsInput.parseAsync(payload);
 
     const fields = await db
       .select({
@@ -86,7 +105,12 @@ class FormService {
         updatedAt: formsFieldsTable.updatedAt,
       })
       .from(formsFieldsTable)
-      .where(eq(formsFieldsTable.formId, formId))
+      .where(
+        and(
+          eq(formsFieldsTable.formId, formId),
+          inArray(formsFieldsTable.formId, ownedForms(userId)),
+        ),
+      )
       .orderBy(asc(formsFieldsTable.index));
 
     return fields;
@@ -94,7 +118,8 @@ class FormService {
 
   public async updateField(payload: UpdateFieldInputType) {
     const parsedUpdate = await updateFieldInput.parseAsync(payload);
-    const { id, fieldDisplayText, fieldKey, isRequired, type, index, description } = parsedUpdate;
+    const { id, userId, fieldDisplayText, fieldKey, isRequired, type, index, description } =
+      parsedUpdate;
 
     type FieldUpdate = Partial<InferModel<typeof formsFieldsTable, "insert">>;
     const updates: FieldUpdate = {};
@@ -111,7 +136,7 @@ class FormService {
     const result = await db
       .update(formsFieldsTable)
       .set(updates)
-      .where(eq(formsFieldsTable.id, id))
+      .where(and(eq(formsFieldsTable.id, id), inArray(formsFieldsTable.formId, ownedForms(userId))))
       .returning({ id: formsFieldsTable.id });
 
     if (!result || result.length === 0 || !result[0]?.id) throw new Error("Failed to update field");
@@ -120,11 +145,11 @@ class FormService {
   }
 
   public async deleteField(payload: DeleteFieldInputType) {
-    const { id } = await deleteFieldInput.parseAsync(payload);
+    const { id, userId } = await deleteFieldInput.parseAsync(payload);
 
     const result = await db
       .delete(formsFieldsTable)
-      .where(eq(formsFieldsTable.id, id))
+      .where(and(eq(formsFieldsTable.id, id), inArray(formsFieldsTable.formId, ownedForms(userId))))
       .returning({ id: formsFieldsTable.id });
 
     if (!result || result.length === 0 || !result[0]?.id) throw new Error("Failed to delete field");
@@ -230,18 +255,35 @@ class FormService {
       throw new Error("Time for filling is up. The form is closed.");
     }
 
-    // Required questions must have a non-blank answer. Yes / No fields always carry
-    // "true" or "false", so they count as answered.
-    const requiredFields = await db
-      .select({ id: formsFieldsTable.id, label: formsFieldsTable.fieldLabel })
+    const fields = await db
+      .select({
+        id: formsFieldsTable.id,
+        label: formsFieldsTable.fieldLabel,
+        type: formsFieldsTable.type,
+        required: formsFieldsTable.isRequired,
+      })
       .from(formsFieldsTable)
-      .where(
-        and(eq(formsFieldsTable.formId, parsed.formId), eq(formsFieldsTable.isRequired, true)),
-      );
+      .where(eq(formsFieldsTable.formId, parsed.formId));
 
     const answers = new Map(parsed.values.map((item) => [item.formFieldId, item.value]));
-    const unanswered = requiredFields.filter(
-      (field) => String(answers.get(field.id) ?? "").trim() === "",
+    const known = new Set(fields.map((field) => field.id));
+    if (
+      answers.size !== parsed.values.length ||
+      parsed.values.some((value) => !known.has(value.formFieldId))
+    ) {
+      throw new Error("The questions have changed. Reload the form and try again.");
+    }
+    for (const field of fields) {
+      const answer = answers.get(field.id);
+      if (field.type === "YES_NO" && answer && answer !== "true" && answer !== "false") {
+        throw new Error("Choose yes or no.");
+      }
+      if (field.type === "RATING" && answer && !/^[1-5]$/.test(answer)) {
+        throw new Error("Pick a rating from 1 to 5.");
+      }
+    }
+    const unanswered = fields.filter(
+      (field) => field.required && (answers.get(field.id) ?? "").trim() === "",
     );
 
     if (unanswered.length > 0) {
@@ -252,6 +294,8 @@ class FormService {
 
     const insertObj = {
       formId: parsed.formId,
+      // Match Drizzle’s UTC timestamps even on databases configured for a local time zone.
+      createdAt: new Date(),
       respondentName: parsed.respondentName,
       respondentEmail: parsed.respondentEmail || null,
       values: parsed.values,
@@ -268,8 +312,34 @@ class FormService {
     return { id: result[0].id };
   }
 
+  public async getAnalytics(payload: GetAnalyticsInputType) {
+    const { userId, days } = await getAnalyticsInput.parseAsync(payload);
+    const now = new Date();
+    const { start, dates } = analyticsWindow(days, now);
+    const submitted = formSubmissionTable.createdAt;
+
+    // Fold older responses into one bucket per form for lifetime totals. The
+    // left join also preserves forms with no responses. No answer data leaves SQL.
+    const rows = await db
+      .select({
+        formId: formsTable.id,
+        title: formsTable.title,
+        expiryTime: formsTable.expiryTime,
+        date: sql<string | null>`case when ${submitted} >= ${start.toISOString()}::timestamp
+          then to_char(${submitted}, 'YYYY-MM-DD') end`.as("response_day"),
+        responses: count(formSubmissionTable.id),
+        lastResponseAt: max(submitted),
+      })
+      .from(formsTable)
+      .leftJoin(formSubmissionTable, eq(formsTable.id, formSubmissionTable.formId))
+      .where(eq(formsTable.createdBy, userId))
+      .groupBy(formsTable.id, sql`"response_day"`);
+
+    return summarizeResponses(rows, dates, now);
+  }
+
   public async getSubmissionsByFormId(payload: GetSubmissionsByFormIdInputType) {
-    const { formId } = await getSubmissionsByFormIdInput.parseAsync(payload);
+    const { formId, userId } = await getSubmissionsByFormIdInput.parseAsync(payload);
 
     const submissions = await db
       .select({
@@ -282,7 +352,8 @@ class FormService {
         updatedAt: formSubmissionTable.updatedAt,
       })
       .from(formSubmissionTable)
-      .where(eq(formSubmissionTable.formId, formId))
+      .innerJoin(formsTable, eq(formSubmissionTable.formId, formsTable.id))
+      .where(and(eq(formSubmissionTable.formId, formId), eq(formsTable.createdBy, userId)))
       .orderBy(desc(formSubmissionTable.createdAt));
 
     return submissions.map((submission) => ({

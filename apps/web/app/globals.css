@@ -44,74 +44,56 @@
   --color-sidebar-ring: var(--sidebar-ring);
 }
 
-:root {
-  --radius: 0.625rem;
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
-  --chart-1: oklch(0.646 0.222 41.116);
-  --chart-2: oklch(0.6 0.118 184.704);
-  --chart-3: oklch(0.398 0.07 227.392);
-  --chart-4: oklch(0.828 0.189 84.429);
-  --chart-5: oklch(0.769 0.188 70.08);
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: oklch(0.205 0 0);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.97 0 0);
-  --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(0.922 0 0);
-  --sidebar-ring: oklch(0.708 0 0);
+@theme inline {
+  --font-display: var(--font-bricolage), var(--font-geist-sans), system-ui, sans-serif;
+  --font-sans: var(--font-geist-sans), system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), monospace;
+  --font-note: var(--font-caveat), cursive;
 }
 
-.dark {
-  /* ChaiForms "milk in tea" theme: shared by the landing page, dashboard, auth and public forms */
-  --background: #2b1b12;
-  --foreground: #f1e6d6;
-  --card: #34231a;
-  --card-foreground: #f1e6d6;
-  --popover: #3a281d;
-  --popover-foreground: #f1e6d6;
-  --primary: #a9c47f;
-  --primary-foreground: #2b1b12;
-  --secondary: #3d2a1e;
-  --secondary-foreground: #f1e6d6;
-  --muted: #3a281d;
-  --muted-foreground: #c2ae99;
-  --accent: #46321f;
-  --accent-foreground: #f1e6d6;
-  --destructive: #f0876a;
-  --border: #4d3829;
-  --input: #56402f;
-  --ring: #a9c47f;
-  --chart-1: #a9c47f;
-  --chart-2: #f2aa3d;
-  --chart-3: #c2ae99;
-  --chart-4: #8fb3c9;
-  --chart-5: #e07a5f;
-  --sidebar: #23160f;
-  --sidebar-foreground: #f1e6d6;
-  --sidebar-primary: #a9c47f;
-  --sidebar-primary-foreground: #2b1b12;
-  --sidebar-accent: #34231a;
-  --sidebar-accent-foreground: #f1e6d6;
-  --sidebar-border: #3d2a1e;
-  --sidebar-ring: #a9c47f;
+@theme {
+  --color-sun: #ffda50;
+  --color-grape: #d8cbff;
+  --color-mint: #a4e6c7;
+  --color-peach: #ffb89f;
+  --color-ink: #1c1b18;
+  --shadow-paper: 4px 4px 0 var(--color-ink);
+  --shadow-press: 2px 2px 0 var(--color-ink);
+}
+
+:root {
+  --radius: 0.75rem;
+  --background: #fcfaf3;
+  --foreground: var(--color-ink);
+  --card: #fff;
+  --card-foreground: var(--foreground);
+  --popover: #fff;
+  --popover-foreground: var(--foreground);
+  --primary: var(--foreground);
+  --primary-foreground: #fff;
+  --secondary: #f4f2ea;
+  --secondary-foreground: var(--foreground);
+  --muted: #f3f1ea;
+  --muted-foreground: #68665f;
+  --accent: #fff1bf;
+  --accent-foreground: var(--foreground);
+  --destructive: #b32d21;
+  --border: #e0ddd3;
+  --input: #ccc9be;
+  --ring: #926b00;
+  --chart-1: #eda917;
+  --chart-2: #31805a;
+  --chart-3: #7952c5;
+  --chart-4: #43889a;
+  --chart-5: #ed8261;
+  --sidebar: #fffef9;
+  --sidebar-foreground: var(--foreground);
+  --sidebar-primary: var(--foreground);
+  --sidebar-primary-foreground: white;
+  --sidebar-accent: var(--accent);
+  --sidebar-accent-foreground: var(--foreground);
+  --sidebar-border: var(--border);
+  --sidebar-ring: var(--ring);
 }
 
 @layer base {
@@ -119,114 +101,155 @@
     @apply border-border outline-ring/50;
   }
   body {
-    @apply bg-background text-foreground;
-    font-family: var(--font-body);
+    @apply bg-background text-foreground font-sans antialiased;
+  }
+  ::selection {
+    background: #ffdf72;
+    color: var(--foreground);
+  }
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  summary {
+    cursor: pointer;
+  }
+  :is(button, a, summary):focus-visible {
+    outline: 3px solid var(--ring);
+    outline-offset: 4px;
   }
 }
 
-/* Landing page palette: "milk in tea" */
-@theme {
-  --color-decoction: #2b1b12;
-  --color-kulhad: #3d2a1e;
-  --color-kulhad-line: #56402f;
-  --color-milk: #f1e6d6;
-  --color-milk-deep: #e3d3bd;
-  --color-milk-ink: #6e5646;
-  --color-steam: #c2ae99;
-  --color-cardamom: #a9c47f;
-  --color-cardamom-deep: #8fae62;
-  --color-saffron: #f2aa3d;
+[data-slot="dialog-content"],
+[data-slot="alert-dialog-content"] {
+  max-height: calc(100dvh - 2rem);
+  overflow-y: auto;
+  background: var(--card);
+  border: 2px solid var(--foreground);
+  box-shadow: 5px 5px 0 var(--foreground);
+  border-radius: 1.25rem;
+}
+[data-slot="select-trigger"] {
+  background-color: white;
+}
+[data-slot="input"]:focus-visible,
+[data-slot="textarea"]:focus-visible {
+  border-color: var(--foreground);
+  box-shadow: 0 0 0 3px #ffda5070;
 }
 
-@theme inline {
-  --font-display: var(--font-bricolage), var(--font-geist-sans), ui-sans-serif, system-ui;
-  --font-body: var(--font-geist-sans), ui-sans-serif, system-ui;
+.dot-paper {
+  background-image: radial-gradient(#28211620 0.9px, transparent 1.1px);
+  background-size: 17px 17px;
 }
 
-@keyframes pour-in {
+@keyframes arrive {
   from {
     opacity: 0;
-    transform: translateY(-6px);
-    background-color: color-mix(in srgb, var(--color-cardamom) 35%, transparent);
+    transform: translateY(9px);
   }
-  60% {
+  to {
     opacity: 1;
-    transform: translateY(0);
-    background-color: color-mix(in srgb, var(--color-cardamom) 22%, transparent);
+    transform: none;
+  }
+}
+@keyframes highlight {
+  from {
+    background-color: #fff1ad;
   }
   to {
     background-color: transparent;
   }
 }
-
-.animate-pour-in {
-  animation: pour-in 1.4s ease-out both;
+@keyframes check-in {
+  from {
+    transform: scale(0.7);
+    opacity: 0;
+  }
+  65% {
+    transform: scale(1.12);
+  }
+  to {
+    transform: scale(1);
+    opacity: 1;
+  }
 }
-
+@keyframes grow-bars {
+  from {
+    transform: scaleY(0);
+  }
+}
+.animate-arrive {
+  animation: arrive 240ms ease-out;
+}
+.animate-check {
+  animation: check-in 340ms ease-out;
+  transform-origin: center;
+  transform-box: fill-box;
+}
+.animate-response-arrive {
+  animation: highlight 2.5s ease-out;
+}
+.grow-bar {
+  transform-origin: bottom;
+  animation: grow-bars 450ms cubic-bezier(0.2, 0.8, 0.3, 1) backwards;
+  transition: height 350ms ease-out;
+}
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
-  .animate-pour-in {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    animation-delay: 0s !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  .animate-response-arrive {
+    background-color: #fff1ad;
     animation: none;
   }
 }
 
-/* Response inbox: a new response glows green, a sheen sweeps across it once, then it fades back. */
-@keyframes response-arrive-sweep {
+@keyframes accordion-down {
   from {
-    background-position: 100% 0;
+    height: 0;
   }
   to {
-    background-position: -100% 0;
+    height: var(--radix-accordion-content-height);
   }
 }
-
-@keyframes response-arrive-glow {
-  0% {
-    background-color: color-mix(in srgb, var(--color-cardamom) 0%, transparent);
-    box-shadow: inset 3px 0 0 color-mix(in srgb, var(--color-cardamom) 0%, transparent);
+@keyframes accordion-up {
+  from {
+    height: var(--radix-accordion-content-height);
   }
-  15% {
-    background-color: color-mix(in srgb, var(--color-cardamom) 22%, transparent);
-    box-shadow: inset 3px 0 0 var(--color-cardamom);
-  }
-  100% {
-    background-color: color-mix(in srgb, var(--color-cardamom) 0%, transparent);
-    box-shadow: inset 3px 0 0 color-mix(in srgb, var(--color-cardamom) 0%, transparent);
+  to {
+    height: 0;
   }
 }
-
-.animate-response-arrive {
-  background-image: linear-gradient(
-    100deg,
-    transparent 30%,
-    color-mix(in srgb, var(--color-cardamom) 38%, transparent) 50%,
-    transparent 70%
-  );
-  background-size: 250% 100%;
-  background-repeat: no-repeat;
-  background-position: -100% 0;
-  animation:
-    response-arrive-sweep 1.6s cubic-bezier(0.25, 0.8, 0.3, 1) 0.15s both,
-    response-arrive-glow 2.6s ease-out both;
+.animate-accordion-down {
+  animation: accordion-down 240ms ease-out;
+}
+.animate-accordion-up {
+  animation: accordion-up 180ms ease-in;
 }
 
-/* Table rows can't show an inset shadow, so the green edge goes on the row's first cell. */
-@keyframes response-arrive-edge {
-  0%,
-  100% {
-    box-shadow: inset 3px 0 0 color-mix(in srgb, var(--color-cardamom) 0%, transparent);
-  }
-  15% {
-    box-shadow: inset 3px 0 0 var(--color-cardamom);
+@keyframes slide-answer {
+  from {
+    opacity: 0;
+    transform: translateX(var(--slide-distance));
   }
 }
-
-tr.animate-response-arrive > td:first-child {
-  animation: response-arrive-edge 2.6s ease-out both;
+.slide-forward,
+.slide-back {
+  animation: slide-answer 0.32s cubic-bezier(0.17, 0.84, 0.35, 1);
 }
-
-@media (prefers-reduced-motion: reduce) {
-  .animate-response-arrive {
-    background-image: none;
-    animation: response-arrive-glow 2.6s ease-out both;
-  }
+.slide-forward {
+  --slide-distance: 35px;
+}
+.slide-back {
+  --slide-distance: -35px;
 }

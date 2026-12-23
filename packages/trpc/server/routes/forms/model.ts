@@ -2,8 +2,10 @@
 // These models will be used in the trpc router for forms.
 
 import { z } from "zod";
+import { templateIds } from "../../../client/templates";
 
 export const createFormInputModel = z.object({
+  templateId: z.enum(templateIds).optional(),
   title: z.string().max(60).describe("title of the form"),
   description: z.string().max(500).optional().describe("description of the form"),
   expiryTime: z.coerce.date().describe("expiry time of the form"),
@@ -15,6 +17,36 @@ export const createFormOutputModel = z.object({
 });
 
 export const listFormsInputModel = z.undefined();
+
+export const getAnalyticsInputModel = z.object({
+  days: z.coerce
+    .number()
+    .int()
+    .refine((days) => [7, 30, 90].includes(days))
+    .describe("Calendar days including today in UTC (7, 30 or 90)"),
+});
+
+const dailyCounts = z.array(z.object({ date: z.string(), responses: z.number() }));
+export const getAnalyticsOutputModel = z.object({
+  totals: z.object({
+    forms: z.number(),
+    openForms: z.number(),
+    responses: z.number(),
+    periodResponses: z.number(),
+  }),
+  daily: dailyCounts,
+  perForm: z.array(
+    z.object({
+      formId: z.string(),
+      title: z.string(),
+      open: z.boolean(),
+      responses: z.number(),
+      periodResponses: z.number(),
+      lastResponseAt: z.string().nullable(),
+      daily: dailyCounts,
+    }),
+  ),
+});
 
 export const listFormsOutputModel = z.array(
   z.object({
@@ -60,7 +92,15 @@ export const getFormByIdOutputModel = z.object({
   fields: z.array(fieldOutputModel),
 });
 
-export const fieldTypeValues = ["TEXT", "EMAIL", "NUMBER", "DATE", "YES_NO", "PASSWORD"] as const;
+export const fieldTypeValues = [
+  "TEXT",
+  "EMAIL",
+  "NUMBER",
+  "DATE",
+  "YES_NO",
+  "RATING",
+  "PASSWORD",
+] as const;
 
 // Field procedures models
 export const createFieldInputModel = z.object({

@@ -5,7 +5,6 @@ import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Inbox } from "lucide-react";
 
-import DashboardShell from "~/components/dashboard/DashboardShell";
 import PageHeader from "~/components/dashboard/PageHeader";
 import EmptyState from "~/components/dashboard/EmptyState";
 import ResponsesTable from "~/components/dashboard/ResponsesTable";
@@ -80,7 +79,7 @@ function ResponsesPageContent() {
     ) : null;
 
   return (
-    <DashboardShell>
+    <>
       <PageHeader
         title="Responses"
         subtitle={
@@ -123,7 +122,7 @@ function ResponsesPageContent() {
           error={fieldsError ?? submissionsError}
         />
       )}
-    </DashboardShell>
+    </>
   );
 }
 
@@ -131,10 +130,10 @@ export default function ResponsesPage() {
   return (
     <Suspense
       fallback={
-        <DashboardShell>
+        <>
           <Skeleton className="h-10 w-56" />
           <Skeleton className="mt-8 h-72 w-full rounded-2xl" />
-        </DashboardShell>
+        </>
       }
     >
       <ResponsesPageContent />

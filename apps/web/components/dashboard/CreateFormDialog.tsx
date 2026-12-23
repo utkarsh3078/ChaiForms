@@ -3,7 +3,8 @@
 import { type ReactElement, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
-import { format } from "date-fns";
+import { addDays, format } from "date-fns";
+import { templates, type TemplateId } from "@repo/trpc/client/templates";
 
 import { Button } from "~/components/ui/button";
 import {
@@ -37,11 +38,16 @@ const emptyValues: CreateFormValues = {
 export function CreateFormDialog({
   trigger,
   defaultOpen = false,
+  templateId,
+  onDismiss,
 }: {
   trigger: ReactElement;
   defaultOpen?: boolean;
+  templateId?: TemplateId;
+  onDismiss?: () => void;
 }) {
   const router = useRouter();
+  const template = templateId && templates[templateId];
   const [open, setOpen] = useState(defaultOpen);
   const { createFormAsync, error, status } = useCreateForm();
   const {
@@ -52,9 +58,16 @@ export function CreateFormDialog({
     formState: { errors, isValid },
   } = useForm<CreateFormValues>({ defaultValues: emptyValues, mode: "onChange" });
 
+  useEffect(() => setOpen(defaultOpen), [defaultOpen]);
   useEffect(() => {
-    setOpen(defaultOpen);
-  }, [defaultOpen]);
+    if (open)
+      reset({
+        title: template?.title ?? "",
+        description: template?.description ?? "",
+        expiryDate: format(addDays(new Date(), 7), "yyyy-MM-dd"),
+        expiryTime: "18:00",
+      });
+  }, [open, reset, template]);
 
   const descriptionLength = watch("description")?.length ?? 0;
   const today = format(new Date(), "yyyy-MM-dd");
@@ -63,21 +76,29 @@ export function CreateFormDialog({
     const expiryDate = new Date(`${values.expiryDate}T00:00:00`);
     const expiryTime = new Date(`${values.expiryDate}T${values.expiryTime}:00`);
 
-    const { id } = await createFormAsync({
-      title: values.title.trim(),
-      description: values.description.trim() || undefined,
-      expiryDate,
-      expiryTime,
-    });
+    try {
+      const { id } = await createFormAsync({
+        templateId,
+        title: values.title.trim(),
+        description: values.description.trim() || undefined,
+        expiryDate,
+        expiryTime,
+      });
 
-    reset(emptyValues);
-    setOpen(false);
-    if (id) router.push(`/dashboard/forms/${id}`);
+      reset(emptyValues);
+      setOpen(false);
+      if (id) router.push(`/dashboard/forms/${id}`);
+    } catch {
+      // The mutation error is displayed below the fields.
+    }
   };
 
   const onOpenChange = (next: boolean) => {
     setOpen(next);
-    if (!next) reset(emptyValues);
+    if (!next) {
+      reset(emptyValues);
+      onDismiss?.();
+    }
   };
 
   return (
@@ -86,10 +107,12 @@ export function CreateFormDialog({
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle className="font-display text-xl tracking-[-0.015em]">
-            Create a form
+            {template ? `Use ${template.title} template` : "Create a form"}
           </DialogTitle>
           <DialogDescription>
-            Name it and choose when it stops taking answers. You&apos;ll add questions next.
+            {template
+              ? `Includes ${template.questions.length} questions. You can edit them next.`
+              : "Choose a title and closing time. You’ll add questions next."}
           </DialogDescription>
         </DialogHeader>
 
@@ -181,7 +204,11 @@ export function CreateFormDialog({
             )}
           </fieldset>
 
-          {error ? <p className="text-sm text-destructive">{error.message}</p> : null}
+          {error ? (
+            <p role="alert" className="text-sm text-destructive">
+              {error.message}
+            </p>
+          ) : null}
 
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>

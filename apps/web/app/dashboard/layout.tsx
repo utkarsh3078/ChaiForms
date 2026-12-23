@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 
+import DashboardShell from "~/components/dashboard/DashboardShell";
 import { useUser } from "~/hooks/api/auth";
 import { Spinner } from "~/components/ui/spinner";
 
@@ -28,5 +29,5 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
   if (isSignedOut) return null;
 
-  return <>{children}</>;
+  return <DashboardShell>{children}</DashboardShell>;
 }

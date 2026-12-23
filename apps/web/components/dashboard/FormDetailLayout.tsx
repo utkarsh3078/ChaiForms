@@ -5,7 +5,6 @@ import Link from "next/link";
 import { format } from "date-fns";
 import { Clock3, ExternalLink, Inbox, ListChecks } from "lucide-react";
 
-import DashboardShell from "~/components/dashboard/DashboardShell";
 import PageHeader from "~/components/dashboard/PageHeader";
 import EmptyState from "~/components/dashboard/EmptyState";
 import { CopyLinkButton, publicFormPath, useOrigin } from "~/components/dashboard/CopyLinkButton";
@@ -37,19 +36,19 @@ export function FormDetailLayout({
 
   if (isLoading) {
     return (
-      <DashboardShell>
+      <>
         <Skeleton className="mb-4 h-4 w-24" />
         <Skeleton className="h-10 w-80 max-w-full" />
         <Skeleton className="mt-3 h-4 w-96 max-w-full" />
         <Skeleton className="mt-8 h-12 w-full rounded-xl" />
         <Skeleton className="mt-8 h-64 w-full rounded-2xl" />
-      </DashboardShell>
+      </>
     );
   }
 
   if (error || !form || !formId) {
     return (
-      <DashboardShell>
+      <>
         <PageHeader title="Form not found" back={back} />
         <EmptyState
           title={error ? "Couldn't load this form" : "This form isn't in your account"}
@@ -64,7 +63,7 @@ export function FormDetailLayout({
             </Button>
           }
         />
-      </DashboardShell>
+      </>
     );
   }
 
@@ -87,7 +86,7 @@ export function FormDetailLayout({
   ];
 
   return (
-    <DashboardShell>
+    <>
       <PageHeader
         back={back}
         title={<span className="[overflow-wrap:anywhere]">{form.title}</span>}
@@ -157,7 +156,7 @@ export function FormDetailLayout({
       </nav>
 
       {children}
-    </DashboardShell>
+    </>
   );
 }
 

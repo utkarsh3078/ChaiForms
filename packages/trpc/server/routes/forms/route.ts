@@ -1,4 +1,5 @@
 import { formService } from "../../services";
+import { templates } from "../../../client/templates";
 import { authenticatedProcedure, publicProcedure, router } from "../../trpc";
 import { generatePath } from "../../utils/path-generator";
 import {
@@ -20,6 +21,8 @@ import {
   createSubmissionOutputModel,
   getSubmissionsByFormIdInputModel,
   getSubmissionsByFormIdOutputModel,
+  getAnalyticsInputModel,
+  getAnalyticsOutputModel,
 } from "./model";
 
 const TAGS = ["Form"];
@@ -45,6 +48,7 @@ export const formRouter = router({
         expiryTime,
         expiryDate,
         createdBy: ctx.user.id,
+        questions: input.templateId ? [...templates[input.templateId].questions] : undefined,
       });
 
       return { id };
@@ -102,8 +106,11 @@ export const formRouter = router({
     })
     .input(getSubmissionsByFormIdInputModel)
     .output(getSubmissionsByFormIdOutputModel)
-    .query(async ({ input }) => {
-      const submissions = await formService.getSubmissionsByFormId(input);
+    .query(async ({ input, ctx }) => {
+      const submissions = await formService.getSubmissionsByFormId({
+        ...input,
+        userId: ctx.user.id,
+      });
 
       return submissions.map((submission) => ({
         ...submission,
@@ -111,11 +118,33 @@ export const formRouter = router({
         updatedAt: submission.updatedAt?.toISOString() ?? null,
       }));
     }),
+  getAnalytics: authenticatedProcedure
+    .meta({
+      openapi: {
+        method: "GET",
+        path: getPath("/getAnalytics"),
+        tags: TAGS,
+        protect: true,
+      },
+    })
+    .input(getAnalyticsInputModel)
+    .output(getAnalyticsOutputModel)
+    .query(async ({ input, ctx }) => {
+      const data = await formService.getAnalytics({ ...input, userId: ctx.user.id });
+      return {
+        ...data,
+        perForm: data.perForm.map((form) => ({
+          ...form,
+          lastResponseAt: form.lastResponseAt?.toISOString() ?? null,
+        })),
+      };
+    }),
   listForms: authenticatedProcedure
     .meta({
       openapi: {
         method: "GET",
         path: getPath("/listForms"),
+        protect: true,
         tags: TAGS,
       },
     })
@@ -144,8 +173,8 @@ export const formRouter = router({
     })
     .input(createFieldInputModel)
     .output(createFieldOutputModel)
-    .mutation(async ({ input }) => {
-      const { id } = await formService.createField(input);
+    .mutation(async ({ input, ctx }) => {
+      const { id } = await formService.createField({ ...input, userId: ctx.user.id });
       return { id };
     }),
   updateField: authenticatedProcedure
@@ -159,8 +188,8 @@ export const formRouter = router({
     })
     .input(updateFieldInputModel)
     .output(updateFieldOutputModel)
-    .mutation(async ({ input }) => {
-      const { id } = await formService.updateField(input);
+    .mutation(async ({ input, ctx }) => {
+      const { id } = await formService.updateField({ ...input, userId: ctx.user.id });
       return { id };
     }),
   deleteField: authenticatedProcedure
@@ -174,8 +203,8 @@ export const formRouter = router({
     })
     .input(deleteFieldInputModel)
     .output(deleteFieldOutputModel)
-    .mutation(async ({ input }) => {
-      const { id } = await formService.deleteField(input);
+    .mutation(async ({ input, ctx }) => {
+      const { id } = await formService.deleteField({ ...input, userId: ctx.user.id });
       return { id };
     }),
   getFields: authenticatedProcedure
@@ -183,13 +212,14 @@ export const formRouter = router({
       openapi: {
         method: "GET",
         path: getPath("/getFields"),
+        protect: true,
         tags: TAGS,
       },
     })
     .input(getFieldsInputModel)
     .output(getFieldsOutputModel)
-    .query(async ({ input }) => {
-      const fields = await formService.getFields(input);
+    .query(async ({ input, ctx }) => {
+      const fields = await formService.getFields({ ...input, userId: ctx.user.id });
       return fields.map((field) => ({
         ...field,
         createdAt: field.createdAt?.toISOString() ?? null,

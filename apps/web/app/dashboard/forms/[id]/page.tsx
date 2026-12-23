@@ -1,18 +1,19 @@
 "use client";
 
 import { useState } from "react";
+import { toast } from "sonner";
 import { useParams } from "next/navigation";
 import { Controller, useForm } from "react-hook-form";
 import {
   AtSign,
   CalendarDays,
-  Eye,
   Hash,
   KeyRound,
   ListPlus,
   Pencil,
   Plus,
   SquareCheck,
+  Smile,
   Trash2,
   Type,
   type LucideIcon,
@@ -31,7 +32,8 @@ import {
   AlertDialogTitle,
 } from "~/components/ui/alert-dialog";
 import { Button } from "~/components/ui/button";
-import { isNameQuestion, RESPONDENT_QUESTIONS, ResponseField } from "~/components/ResponseField";
+import { FormPreview } from "~/components/dashboard/FormPreview";
+import { isNameQuestion } from "~/components/ResponseField";
 import {
   Dialog,
   DialogContent,
@@ -60,7 +62,7 @@ import {
   useUpdateField,
 } from "~/hooks/api/form";
 
-const FIELD_TYPES = ["TEXT", "EMAIL", "NUMBER", "DATE", "YES_NO", "PASSWORD"] as const;
+const FIELD_TYPES = ["TEXT", "EMAIL", "NUMBER", "DATE", "YES_NO", "RATING", "PASSWORD"] as const;
 
 type FieldType = (typeof FIELD_TYPES)[number];
 
@@ -87,6 +89,7 @@ const FIELD_TYPE_META: Record<FieldType, { label: string; icon: LucideIcon }> = 
   EMAIL: { label: "Email", icon: AtSign },
   NUMBER: { label: "Number", icon: Hash },
   DATE: { label: "Date", icon: CalendarDays },
+  RATING: { label: "Rating (1–5)", icon: Smile },
   YES_NO: { label: "Yes / No", icon: SquareCheck },
   PASSWORD: { label: "Password", icon: KeyRound },
 };
@@ -146,6 +149,8 @@ export default function FormQuestionsPage() {
   const { updateFieldAsync, error: updateFieldError, status: updateFieldStatus } = useUpdateField();
   const { deleteFieldAsync, status: deleteFieldStatus } = useDeleteField();
 
+  const [previewId, setPreviewId] = useState<string>();
+  const [savedId, setSavedId] = useState<string>();
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [editingFieldId, setEditingFieldId] = useState<string | null>(null);
   const [fieldToDelete, setFieldToDelete] = useState<Field | null>(null);
@@ -160,17 +165,24 @@ export default function FormQuestionsPage() {
 
   const form = forms?.find((item) => item.id === formId);
   const sortedFields = (fields ?? []).slice().sort((a, b) => Number(a.index) - Number(b.index));
+  const previewFields = sortedFields.filter((field) => !isNameQuestion(field));
+  const selectedId =
+    previewId === "about" || previewFields.some((field) => field.id === previewId)
+      ? previewId!
+      : (previewFields[0]?.id ?? "about");
   const isSaving = createFieldStatus === "pending" || updateFieldStatus === "pending";
   const isDeleting = deleteFieldStatus === "pending";
   const saveError = createFieldError ?? updateFieldError;
 
   const openCreateDialog = () => {
+    setSavedId(undefined);
     setEditingFieldId(null);
     reset(emptyFieldValues);
     setIsDialogOpen(true);
   };
 
   const openEditDialog = (field: Field) => {
+    setSavedId(undefined);
     setEditingFieldId(field.id);
     reset({
       fieldDisplayText: field.fieldLabel,
@@ -205,8 +217,24 @@ export default function FormQuestionsPage() {
 
       if (editingFieldId) {
         await updateFieldAsync({ id: editingFieldId, ...payload });
+        setSavedId(editingFieldId);
+        setPreviewId(
+          isNameQuestion({ ...payload, fieldLabel: payload.fieldDisplayText })
+            ? "about"
+            : editingFieldId,
+        );
       } else {
-        await createFieldAsync({ formId, ...payload, index: getNextFieldIndex(fields) });
+        const newField = await createFieldAsync({
+          formId,
+          ...payload,
+          index: getNextFieldIndex(fields),
+        });
+        setSavedId(newField.id);
+        setPreviewId(
+          isNameQuestion({ ...payload, fieldLabel: payload.fieldDisplayText })
+            ? "about"
+            : newField.id,
+        );
       }
 
       onDialogOpenChange(false);
@@ -219,6 +247,8 @@ export default function FormQuestionsPage() {
     if (!fieldToDelete) return;
     try {
       await deleteFieldAsync({ id: fieldToDelete.id });
+    } catch {
+      toast.error("Couldn’t delete the question. Try again.");
     } finally {
       setFieldToDelete(null);
     }
@@ -243,9 +273,7 @@ export default function FormQuestionsPage() {
               >
                 Questions
               </h2>
-              <p className="mt-1 text-sm text-muted-foreground">
-                In the order people will answer them.
-              </p>
+              <p className="mt-1 text-sm text-muted-foreground">Select a question to preview it.</p>
             </div>
             {sortedFields.length > 0 ? addButton : null}
           </div>
@@ -264,7 +292,7 @@ export default function FormQuestionsPage() {
             <EmptyState
               icon={<ListPlus />}
               title="Add your first question"
-              description="Pick an answer type for each question: text, email, number, date, yes or no, or password. You can change a question later."
+              description="Start with a rating, a yes or no question, or a text field. You can edit any question later."
               action={addButton}
             />
           ) : (
@@ -274,19 +302,29 @@ export default function FormQuestionsPage() {
                 return (
                   <li
                     key={field.id}
-                    className="flex gap-3 rounded-2xl border border-border bg-card p-4 transition-colors hover:border-input sm:gap-4 sm:p-5"
+                    className={`flex gap-3 rounded-2xl border border-border bg-card p-4 transition-colors hover:border-ink sm:gap-4 sm:p-5 ${savedId === field.id ? "animate-response-arrive" : ""} ${selectedId === field.id ? "border-ink shadow-press" : ""}`}
                   >
                     <span
                       aria-hidden
-                      className="grid size-8 shrink-0 place-items-center rounded-lg bg-secondary font-mono text-xs text-primary tabular-nums"
+                      className="grid size-8 shrink-0 place-items-center rounded-lg bg-grape font-mono text-xs text-primary tabular-nums"
                     >
                       {String(position + 1).padStart(2, "0")}
                     </span>
                     <div className="min-w-0 flex-1">
-                      <p className="text-[15px] leading-6 font-semibold [overflow-wrap:anywhere]">
-                        <span className="sr-only">Question {position + 1}: </span>
+                      <button
+                        type="button"
+                        aria-controls="form-preview"
+                        aria-label={`Preview question ${position + 1}: ${field.fieldLabel}`}
+                        onClick={() => {
+                          setPreviewId(isNameQuestion(field) ? "about" : field.id);
+                          document
+                            .getElementById("form-preview")
+                            ?.scrollIntoView({ block: "nearest" });
+                        }}
+                        className="text-left text-[15px] leading-6 font-semibold [overflow-wrap:anywhere] hover:underline"
+                      >
                         {field.fieldLabel}
-                      </p>
+                      </button>
                       {field.description ? (
                         <p className="mt-1 text-sm text-muted-foreground [overflow-wrap:anywhere]">
                           {field.description}
@@ -340,60 +378,14 @@ export default function FormQuestionsPage() {
           )}
         </section>
 
-        <aside
-          aria-labelledby="preview-heading"
-          className="min-w-0 overflow-hidden rounded-2xl border border-border bg-card"
-        >
-          <div className="flex items-center gap-2.5 border-b border-border bg-secondary/45 px-5 py-4">
-            <Eye aria-hidden className="size-4 text-primary" />
-            <h2 id="preview-heading" className="font-display text-base font-bold">
-              Form preview
-            </h2>
-          </div>
-          <div inert className="p-5 sm:p-6">
-            <p className="font-display text-2xl leading-tight font-bold tracking-tight [overflow-wrap:anywhere]">
-              {form?.title ?? "Your form"}
-            </p>
-            {form?.description && (
-              <p className="mt-2 text-sm leading-relaxed text-muted-foreground [overflow-wrap:anywhere]">
-                {form.description}
-              </p>
-            )}
-            {isFieldsLoading ? (
-              <Skeleton className="mt-5 h-20 rounded-lg" />
-            ) : sortedFields.length === 0 ? (
-              <p className="mt-5 border-t border-border pt-5 text-sm text-muted-foreground">
-                Questions you add appear here.
-              </p>
-            ) : (
-              <>
-                <div className="mt-5 divide-y divide-border border-y border-border">
-                  <div className="py-4">
-                    <p className="text-sm font-semibold">About you</p>
-                    <p className="mt-1 text-xs text-muted-foreground">
-                      Every form asks this first.
-                    </p>
-                    <div className="mt-3 space-y-4">
-                      {RESPONDENT_QUESTIONS.map((question) => (
-                        <ResponseField key={question.fieldKey} field={question} />
-                      ))}
-                    </div>
-                  </div>
-                  {sortedFields
-                    .filter((field) => !isNameQuestion(field))
-                    .map((field) => (
-                      <div key={field.id} className="py-4">
-                        <ResponseField field={field} />
-                      </div>
-                    ))}
-                </div>
-                <Button type="button" className="mt-5">
-                  Submit response
-                </Button>
-              </>
-            )}
-          </div>
-        </aside>
+        <FormPreview
+          title={form?.title ?? "Your form"}
+          fields={previewFields}
+          activeId={selectedId}
+          onSelect={setPreviewId}
+          loading={isFieldsLoading}
+          empty={!sortedFields.length}
+        />
       </div>
 
       <Dialog open={isDialogOpen} onOpenChange={onDialogOpenChange}>
@@ -414,7 +406,7 @@ export default function FormQuestionsPage() {
               <Label htmlFor="field-label">Question</Label>
               <Input
                 id="field-label"
-                placeholder="e.g. What's your name?"
+                placeholder="e.g. How was the event?"
                 autoFocus
                 aria-invalid={Boolean(errors.fieldDisplayText)}
                 {...register("fieldDisplayText", {

@@ -2,6 +2,15 @@
 
 ChaiForms is a Next.js + tRPC monorepo for building and publishing forms.
 
+Start with a blank form or choose an event feedback, RSVP, chai order, or contact
+template. The builder includes a step-by-step preview. Preview answers and the
+homepage demo stay in the browser.
+
+The Analytics dashboard shows lifetime response counts and daily submissions for
+the last 7, 30, or 90 UTC calendar days, including today. Choose a form to narrow
+the chart and its CSV download. Open a row to see individual submissions and
+rating or yes/no breakdowns. Page views are not tracked.
+
 Tech stack
 
 - Next.js (app router)
@@ -42,7 +51,15 @@ pnpm install
 sh setup.sh
 ```
 
-4. Run development servers
+4. Start PostgreSQL and apply the migrations before running the API. The rating
+   question and event feedback template require migration `0008_rating_field`.
+
+```
+docker compose up -d
+pnpm db:migrate
+```
+
+5. Run development servers
 
 - Full workspace (recommended):
 
@@ -78,6 +95,7 @@ Useful scripts (root)
 - `pnpm lint` — run linters
 - `pnpm format` — run Prettier
 - `pnpm run check-types` — run TypeScript checks
+- `pnpm --filter @repo/api exec tsx --test ../../packages/services/form/analytics.test.ts` — test response aggregation and UTC date boundaries
 
 Environment / Deployment notes
 

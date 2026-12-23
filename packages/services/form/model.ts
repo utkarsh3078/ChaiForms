@@ -1,14 +1,5 @@
 import { z } from "zod";
 
-export const createFormInput = z.object({
-  title: z.string().min(1).max(60).describe("Title of the form"),
-  description: z.string().max(500).optional().describe("Description of the form"),
-  expiryTime: z.coerce.date().describe("Expiry time of the form"),
-  expiryDate: z.coerce.date().describe("Expiry date of the form"),
-  createdBy: z.string().describe("ID of the user who created the form"),
-});
-export type CreateFormInputType = z.infer<typeof createFormInput>;
-
 export const listFormsByUserIdInput = z.object({
   userId: z.string().describe("ID of the user whose forms should be listed"),
 });
@@ -19,9 +10,18 @@ export const getFormByIdInput = z.object({
 });
 export type GetFormByIdInputType = z.infer<typeof getFormByIdInput>;
 
-export const fieldTypeValues = ["TEXT", "EMAIL", "NUMBER", "DATE", "YES_NO", "PASSWORD"] as const;
+export const fieldTypeValues = [
+  "TEXT",
+  "EMAIL",
+  "NUMBER",
+  "DATE",
+  "YES_NO",
+  "RATING",
+  "PASSWORD",
+] as const;
 
 export const createFieldInput = z.object({
+  userId: z.string().uuid(),
   formId: z.string().uuid().describe("ID of the form this field belongs to"),
   fieldDisplayText: z.string().max(255).describe("Display text for the field"),
   fieldKey: z.string().max(255).describe("Unique key for the field within the form"),
@@ -32,7 +32,18 @@ export const createFieldInput = z.object({
 });
 export type CreateFieldInputType = z.infer<typeof createFieldInput>;
 
+export const createFormInput = z.object({
+  title: z.string().min(1).max(60).describe("Title of the form"),
+  description: z.string().max(500).optional().describe("Description of the form"),
+  expiryTime: z.coerce.date().describe("Expiry time of the form"),
+  expiryDate: z.coerce.date().describe("Expiry date of the form"),
+  questions: z.array(createFieldInput.omit({ userId: true, formId: true, index: true })).optional(),
+  createdBy: z.string().describe("ID of the user who created the form"),
+});
+export type CreateFormInputType = z.infer<typeof createFormInput>;
+
 export const updateFieldInput = z.object({
+  userId: z.string().uuid(),
   id: z.string().uuid().describe("ID of the field to update"),
   fieldDisplayText: z.string().max(255).optional(),
   fieldKey: z.string().max(255).optional(),
@@ -44,11 +55,13 @@ export const updateFieldInput = z.object({
 export type UpdateFieldInputType = z.infer<typeof updateFieldInput>;
 
 export const deleteFieldInput = z.object({
+  userId: z.string().uuid(),
   id: z.string().uuid().describe("ID of the field to delete"),
 });
 export type DeleteFieldInputType = z.infer<typeof deleteFieldInput>;
 
 export const getFieldsInput = z.object({
+  userId: z.string().uuid(),
   formId: z.string().uuid().describe("ID of the form to retrieve fields for"),
 });
 export type GetFieldsInputType = z.infer<typeof getFieldsInput>;
@@ -78,9 +91,19 @@ export const createSubmissionInput = z.object({
 export type CreateSubmissionInputType = z.infer<typeof createSubmissionInput>;
 
 export const getSubmissionsByFormIdInput = z.object({
+  userId: z.string().uuid(),
   formId: z.string().uuid().describe("ID of the form whose submissions should be listed"),
 });
 export type GetSubmissionsByFormIdInputType = z.infer<typeof getSubmissionsByFormIdInput>;
+
+export const getAnalyticsInput = z.object({
+  userId: z.string().uuid(),
+  days: z
+    .number()
+    .int()
+    .refine((days) => [7, 30, 90].includes(days)),
+});
+export type GetAnalyticsInputType = z.infer<typeof getAnalyticsInput>;
 
 export const submissionRowValue = z.object({
   formFieldId: z.string(),

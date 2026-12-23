@@ -2,20 +2,13 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { format, formatDistanceToNowStrict } from "date-fns";
-import { Inbox, RotateCw, Search, Timer } from "lucide-react";
-import { toast } from "sonner";
-
+import { Inbox, RotateCw, Search, ChartColumn, ChevronDown } from "lucide-react";
 import { Button } from "~/components/ui/button";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "~/components/ui/select";
-import { useUpdateResponsesRefreshInterval, useUser } from "~/hooks/api/auth";
+import { useUser } from "~/hooks/api/auth";
+import { RefreshInterval } from "./RefreshInterval";
 import { useAutoRefresh } from "~/hooks/use-auto-refresh";
 import { useSteppedNow } from "~/hooks/use-stepped-now";
+import { Face, ratings } from "~/components/Rating";
 import { cn } from "~/lib/utils";
 
 import { Input } from "~/components/ui/input";
@@ -32,6 +25,7 @@ import {
 type Field = {
   id: string;
   fieldLabel: string;
+  type: string;
   index: string;
   isRequired: boolean | null;
 };
@@ -51,20 +45,6 @@ export type InboxRefreshState = {
   errorUpdatedAt: number;
   onRefresh: () => void;
 };
-
-const REFRESH_OPTIONS = [
-  { seconds: 0, label: "Off" },
-  { seconds: 10, label: "Every 10 seconds" },
-  { seconds: 30, label: "Every 30 seconds" },
-  { seconds: 60, label: "Every minute" },
-  { seconds: 1800, label: "Every 30 minutes" },
-  { seconds: 3600, label: "Every hour" },
-] as const;
-
-type RefreshSeconds = (typeof REFRESH_OPTIONS)[number]["seconds"];
-
-const isRefreshSeconds = (value: number): value is RefreshSeconds =>
-  REFRESH_OPTIONS.some((option) => option.seconds === value);
 
 /** The status line redraws this often. Times are shown in 5-second steps, so finer is wasted. */
 const STATUS_TICK_MS = 5_000;
@@ -86,13 +66,7 @@ function describeAgo(ms: number, at: number) {
 
 function RefreshBar({ refresh }: { refresh: InboxRefreshState }) {
   const { user } = useUser();
-  const { updateResponsesRefreshInterval, status: saveStatus } =
-    useUpdateResponsesRefreshInterval();
-
-  // The choice is saved on the account, so it follows you across browsers and devices.
-  // Auto-refresh is off until the user turns it on themselves.
-  const savedSeconds = user?.responsesRefreshSeconds ?? 0;
-  const seconds: RefreshSeconds = isRefreshSeconds(savedSeconds) ? savedSeconds : 0;
+  const seconds = user?.responsesRefreshSeconds ?? 0;
   const lastFetchedAt = Math.max(refresh.dataUpdatedAt, refresh.errorUpdatedAt);
 
   const dueAt = useAutoRefresh({
@@ -110,20 +84,6 @@ function RefreshBar({ refresh }: { refresh: InboxRefreshState }) {
       ? describeAgo(now - refresh.dataUpdatedAt, refresh.dataUpdatedAt)
       : "not yet";
 
-  const changeInterval = (value: string) => {
-    const next = Number(value);
-    if (!isRefreshSeconds(next) || next === seconds) return;
-    updateResponsesRefreshInterval(
-      { seconds: next },
-      {
-        onError: () =>
-          toast.error("Couldn't save your auto-refresh setting", {
-            description: "Your previous setting is still in use. Try again in a moment.",
-          }),
-      },
-    );
-  };
-
   const isOn = seconds > 0;
 
   return (
@@ -131,12 +91,12 @@ function RefreshBar({ refresh }: { refresh: InboxRefreshState }) {
       <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
         <span aria-hidden className="relative flex size-2">
           {isOn ? (
-            <span className="absolute inline-flex size-full rounded-full bg-primary opacity-60 motion-safe:animate-ping" />
+            <span className="absolute inline-flex size-full rounded-full bg-[#27804d] opacity-60 motion-safe:animate-ping" />
           ) : null}
           <span
             className={cn(
               "relative inline-flex size-2 rounded-full",
-              isOn ? "bg-primary" : "bg-muted-foreground/50",
+              isOn ? "bg-[#27804d]" : "bg-muted-foreground/50",
             )}
           />
         </span>
@@ -148,39 +108,10 @@ function RefreshBar({ refresh }: { refresh: InboxRefreshState }) {
             : "Auto-refresh is off."}
         </span>
         <span className="tabular-nums">Updated {updated}.</span>
-        {isOn ? null : (
-          <span className="basis-full">
-            To check for new responses automatically, choose how often in the auto-refresh menu.
-          </span>
-        )}
       </p>
 
-      <div className="flex items-center gap-2">
-        <label htmlFor="inbox-refresh-interval" className="sr-only">
-          Auto-refresh
-        </label>
-        <Select
-          value={String(seconds)}
-          onValueChange={changeInterval}
-          disabled={saveStatus === "pending" || !user}
-        >
-          <SelectTrigger
-            id="inbox-refresh-interval"
-            size="sm"
-            className="h-8 min-w-40 text-xs"
-            title="How often to check for new responses"
-          >
-            <Timer aria-hidden className="size-3.5" />
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent align="end">
-            {REFRESH_OPTIONS.map((option) => (
-              <SelectItem key={option.seconds} value={String(option.seconds)} className="text-xs">
-                {option.seconds === 0 ? "Auto-refresh off" : option.label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+      <div className="flex flex-wrap items-center gap-2">
+        <RefreshInterval />
         <Button
           type="button"
           variant="outline"
@@ -321,11 +252,11 @@ export function ResponsesTable({
   return (
     <section
       aria-label="Form responses"
-      className="@container overflow-hidden rounded-2xl border border-border bg-card"
+      className="@container overflow-hidden rounded-2xl border border-ink bg-card shadow-press"
     >
       <header className="flex flex-col gap-4 border-b border-border p-4 @min-[36rem]:flex-row @min-[36rem]:items-center @min-[36rem]:justify-between sm:px-5">
         <div className="flex items-center gap-3">
-          <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
+          <span className="grid size-10 shrink-0 place-items-center rounded-xl border border-ink bg-mint text-primary">
             <Inbox aria-hidden className="size-5" />
           </span>
           <div>
@@ -356,6 +287,9 @@ export function ResponsesTable({
       </header>
 
       {refresh && columns.length > 0 ? <RefreshBar refresh={refresh} /> : null}
+      {submissions && submissions.length > 0 && (
+        <Breakdowns fields={columns} submissions={submissions} />
+      )}
       <p className="sr-only" role="status" aria-live="polite">
         {arrivalMessage}
       </p>
@@ -469,3 +403,62 @@ export function ResponsesTable({
 }
 
 export default ResponsesTable;
+
+function Breakdowns({ fields, submissions }: { fields: Field[]; submissions: Submission[] }) {
+  const choices = fields.filter((field) => field.type === "YES_NO" || field.type === "RATING");
+  if (!choices.length) return null;
+  return (
+    <details className="group border-b">
+      <summary className="flex list-none items-center gap-2 px-5 py-3 text-sm font-medium hover:bg-muted/40">
+        <ChartColumn className="size-4" />
+        Answer breakdowns
+        <span className="text-xs font-normal text-muted-foreground">All responses</span>
+        <ChevronDown className="ml-auto size-4 transition group-open:rotate-180" />
+      </summary>
+      <div className="grid gap-3 px-5 pb-5 @min-[40rem]:grid-cols-2">
+        {choices.map((field) => (
+          <Breakdown key={field.id} field={field} submissions={submissions} />
+        ))}
+      </div>
+    </details>
+  );
+}
+
+function Breakdown({ field, submissions }: { field: Field; submissions: Submission[] }) {
+  const isRating = field.type === "RATING";
+  const labels = isRating ? ratings : ["Yes", "No"];
+  const values = isRating ? ["1", "2", "3", "4", "5"] : ["true", "false"];
+  const counts = values.map(() => 0);
+  for (const item of submissions) {
+    const answer = item.values.find((answer) => answer.formFieldId === field.id);
+    const index = values.indexOf(answer?.value ?? "");
+    if (index !== -1) counts[index] = (counts[index] ?? 0) + 1;
+  }
+  const total = counts.reduce((sum, n) => sum + n, 0);
+  return (
+    <figure className="rounded-xl border bg-background p-4">
+      <figcaption className="mb-3 text-sm font-semibold [overflow-wrap:anywhere]">
+        {field.fieldLabel}
+        <span className="mt-1 block text-xs font-normal text-muted-foreground">
+          {total} of {submissions.length} answered
+        </span>
+      </figcaption>
+      {labels.map((label, i) => (
+        <div key={label} className="mt-2 flex items-center gap-2 text-xs">
+          {isRating && <Face score={i + 1} className="size-5" />}
+          <span className="w-14">{label}</span>
+          <div className="h-2 flex-1 overflow-hidden rounded-full bg-border/70">
+            <div
+              className={cn(
+                "h-full rounded-full transition-[width] duration-500",
+                isRating ? "bg-[#e9ae12]" : "bg-[#997cdb]",
+              )}
+              style={{ width: `${(100 * (counts[i] ?? 0)) / Math.max(total, 1)}%` }}
+            />
+          </div>
+          <span className="min-w-6 text-right text-sm font-semibold tabular-nums">{counts[i]}</span>
+        </div>
+      ))}
+    </figure>
+  );
+}

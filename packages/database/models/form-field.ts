@@ -17,6 +17,7 @@ export const fieldTypesEnum = pgEnum("field_type_enum", [
   "NUMBER",
   "DATE",
   "YES_NO",
+  "RATING",
   "PASSWORD",
 ]);
 
